@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import demo, estimate, health, parse_trip, search
 from app.config import get_settings
@@ -62,3 +63,12 @@ async def add_request_id(request: Request, call_next):
 
 for r in (health.router, search.router, estimate.router, parse_trip.router, demo.router):
     app.include_router(r)
+
+# The phone app needs no CORS; only the local Expo web build does. Localhost only: a shared tunnel domain
+# (*.exp.direct) would let any Expo user's page call the worker with a signed-in user's token.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:8081"],
+    allow_methods=["GET", "POST"],
+    allow_headers=["authorization", "content-type", "x-admin-secret"],
+)
