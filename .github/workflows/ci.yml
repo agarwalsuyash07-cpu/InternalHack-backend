@@ -1,0 +1,32 @@
+# Lint + all tests (unit, RLS, scenarios) against a local Supabase stack. Deploy stays manual (`railway up`).
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.11.4"
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+      - name: Start Supabase (applies migrations)
+        run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit
+      - name: Export anon key for the signup test
+        run: supabase status -o env | sed -n 's/^ANON_KEY=/SUPABASE_ANON_KEY=/p' | tr -d '"' >> "$GITHUB_ENV"
+      - name: Install
+        working-directory: backend
+        run: uv sync --frozen
+      - name: Lint
+        working-directory: backend
+        run: uv run ruff check . && uv run ruff format --check .
+      - name: Test
+        working-directory: backend
+        run: uv run pytest -q
