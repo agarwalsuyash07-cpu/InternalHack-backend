@@ -55,7 +55,7 @@ requeues jobs left `running` for over 5 minutes by a killed container. Job types
 
 | Type | Enqueued by | Idempotency key | Handler |
 |---|---|---|---|
-| `trip_created` | trigger on `trips` insert | `trip_created:<trip>` | agent |
+| `trip_created` | trigger on `trips` insert | `trip_created:<trip>` | agent, then merge suggestion (`private.propose_merges`) and route-watch alerts (`notify_watchers`) |
 | `join_requested` | trigger on member insert (role member) | `join_requested:<member>:<created ms>` | agent, only if auto-approved |
 | `member_changed` | trigger on member status/seats/bags/window change | `member_changed:<member>:<status>:<updated ms>` | agent, except pending → declined/left |
 | `travel_status_changed` | travel monitor | `travel_status_changed:<trip>:<no>:<date>:<delay>:<status>` | agent |

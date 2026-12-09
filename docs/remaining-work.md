@@ -4,6 +4,10 @@ State on 2026-12-09: the backend for milestones 1–5 is built, tested (123 pass
 `/health` is OK. TomTom routes and Aviationstack flights went live on prod on 2026-12-09, with the `remove_member` /
 `unregister_push_token` RPCs. What's left needs the app, keys, or a decision. Hackathon submission: 2026-12-11.
 
+2026-12-10: trip merge suggestions, route watches, 1-tap host transfer and live day counts are built and tested locally
+(138 passed, 1 skipped). They are **not on prod yet**: the migration `20261210000001_merge_watch_transfer_counts.sql`
+and a worker deploy are still to do.
+
 **App status:** this repo is backend only. The team builds the Expo app separately against
 [frontend-contract.md](frontend-contract.md). A personal Expo test harness used to exercise the backend was removed on
 2026-12-09, together with its CORS rule (the worker sends no CORS headers again) and its `http://localhost:8081`
@@ -60,6 +64,11 @@ redirect URLs on prod Supabase. A web build of the app would need CORS added bac
 ## Nice to have (known rough edges)
 
 - [ ] When the host leaves and someone else becomes host, other members get two "left" alerts; send one.
+- [ ] Merge suggestions are only looked for when a trip is created, and at most one per new trip. A trip that becomes
+      under-filled later (someone leaves) isn't re-checked.
+- [ ] `trip_day_counts` per-route numbers use the exact `route_key`; `/search` also matches origins within 2 km, so the
+      two can differ slightly.
+- [ ] Past-date route watches are kept (they never match). Delete them in a cleanup job if the table grows.
 - [ ] `/parse-trip` could also suggest the time window (it fills everything else).
 - [ ] Throughput (~1 job/s): fewer round trips per agent run (e.g. batch the per-step checkpoint and event writes).
 - [ ] Move rate limits, the route cache and provider cooldowns to Postgres if the worker ever runs more than one copy.

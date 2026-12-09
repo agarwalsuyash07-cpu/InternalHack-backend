@@ -42,3 +42,21 @@ def test_removed_variant():
         "Removed from trip",
         "The host removed you from the VIT → MAA trip.",
     )
+
+
+def test_merge_watch_and_handover_texts():
+    p = {"name": "Bala", "route": "VIT → MAA"}
+    assert render("merge_suggested", p) == (
+        "Share a cab with Bala?",
+        "Bala is also going VIT → MAA around the same time. Merge into one cab? Both hosts must accept.",
+    )
+    assert render("merge_suggested", {**p, "variant": "declined"})[1] == "Bala declined merging your VIT → MAA trips."
+    assert render("merge_suggested", {**p, "variant": "invalid"})[0] == "Merge cancelled"
+    assert render("merged", p)[0] == "Trips merged"
+    assert render("route_match", {**p, "time": "18:30"})[1] == (
+        "A VIT → MAA trip around 18:30 matches your search. Request a seat before it fills."
+    )
+    assert render("member_left", {**p, "variant": "host", "new_host_name": "Chitra"})[1] == (
+        "Bala left the trip. Chitra is the host now."
+    )
+    assert render("declined", {**p, "variant": "merged"})[0] == "Trip merged"

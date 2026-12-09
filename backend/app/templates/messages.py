@@ -15,6 +15,9 @@ ALERT_TYPES = (
     "payment",
     "cancelled",
     "member_left",
+    "merge_suggested",
+    "merged",
+    "route_match",
 )
 
 
@@ -54,6 +57,19 @@ TEMPLATES: dict[str, tuple[str, str]] = {
     "payment.marked_paid": ("Payment marked", "{name} marked ₹{amount} as paid."),
     "payment.confirmed": ("Payment confirmed", "The host confirmed your ₹{amount} payment."),
     "regroup": ("Trip regrouped", "Your trip was regrouped. {reason}"),
+    "member_left.host": ("{name} left {route}", "{name} left the trip. {new_host_name} is the host now."),
+    "declined.merged": ("Trip merged", "The {route} trip merged into another one. Search again to find a seat."),
+    "merge_suggested": (
+        "Share a cab with {name}?",
+        "{name} is also going {route} around the same time. Merge into one cab? Both hosts must accept.",
+    ),
+    "merge_suggested.declined": ("Merge declined", "{name} declined merging your {route} trips."),
+    "merge_suggested.invalid": ("Merge cancelled", "The {route} trips changed and no longer fit in one cab."),
+    "merged": ("Trips merged", "Two {route} trips are now one cab. Check the pickup time and fare."),
+    "route_match": (
+        "New trip on {route}",
+        "A {route} trip around {time} matches your search. Request a seat before it fills.",
+    ),
 }
 
 

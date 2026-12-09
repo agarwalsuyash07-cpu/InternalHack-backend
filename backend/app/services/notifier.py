@@ -11,7 +11,7 @@ from app.config import get_settings
 from app.templates.messages import render
 
 log = logging.getLogger("notifier")
-NAME_KEYS = ("requester_id", "left_user_id", "payer_id")
+NAME_KEYS = ("requester_id", "left_user_id", "payer_id", "other_host_id")
 
 INSERT_ALERTS = """
 insert into public.alerts (user_id, trip_id, type, title, body, dedupe_key)

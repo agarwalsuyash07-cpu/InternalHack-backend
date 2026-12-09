@@ -1,8 +1,11 @@
 """Job type -> handler. Handlers must be idempotent. Types without a handler stay queued."""
 
+from uuid import UUID
+
 import asyncpg
 
 from app.agent.runner import run_agent
+from app.api.search import notify_watchers
 from app.db import get_config
 from app.jobs.runner import Handler
 from app.services.fares import recompute_trip_fare
@@ -18,6 +21,14 @@ async def _agent(pool: asyncpg.Pool, job: dict) -> None:
     await run_agent(pool, p["trip_id"], job["type"], p, event=f"{job['type']}:{job['id']}")
 
 
+async def _trip_created(pool: asyncpg.Pool, job: dict) -> None:
+    await _agent(pool, job)  # first: sets leave_at, which merge and watch matching read
+    trip_id = UUID(job["payload"]["trip_id"])
+    async with pool.acquire() as conn, conn.transaction():  # retry-safe: proposals are unique, notify keys dedupe
+        await conn.execute("select private.propose_merges($1)", trip_id)
+        await notify_watchers(conn, trip_id)
+
+
 async def _fare_reported(pool: asyncpg.Pool, job: dict) -> None:
     async with pool.acquire() as conn, conn.transaction():
         cfg = await get_config(conn)
@@ -31,7 +42,7 @@ async def _fare_reported(pool: asyncpg.Pool, job: dict) -> None:
 
 
 HANDLERS: dict[str, Handler] = {
-    "trip_created": _agent,
+    "trip_created": _trip_created,
     "join_requested": _agent,
     "member_changed": _agent,
     "travel_status_changed": _agent,

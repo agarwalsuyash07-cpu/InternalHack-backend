@@ -149,6 +149,32 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"merge_proposals": {
+                  Row: {
+                    "created_at": string,"drop_ok": boolean,"drop_trip_id": string,"id": string,"keep_ok": boolean,"keep_trip_id": string,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"drop_ok"?: boolean,"drop_trip_id": string,"id"?: string,"keep_ok"?: boolean,"keep_trip_id": string,"status"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"drop_ok"?: boolean,"drop_trip_id"?: string,"id"?: string,"keep_ok"?: boolean,"keep_trip_id"?: string,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "merge_proposals_drop_trip_id_fkey"
+      columns: ["drop_trip_id"]
+isOneToOne: false
+      referencedRelation: "trips"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "merge_proposals_keep_trip_id_fkey"
+      columns: ["keep_trip_id"]
+isOneToOne: false
+      referencedRelation: "trips"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"mock_travel_status": {
                   Row: {
                     "delay_min": number | null,"status_text": string,"travel_date": string,"travel_no": string,"travel_type": string,"updated_at": string
@@ -211,6 +237,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "push_tokens_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "public_profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"route_watches": {
+                  Row: {
+                    "bags": number,"created_at": string,"date": string,"dest_cluster": string,"flex_minutes": number,"id": string,"origin_cluster": string | null,"origin_lat": number,"origin_lng": number,"seats": number,"time": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bags"?: number,"created_at"?: string,"date": string,"dest_cluster": string,"flex_minutes"?: number,"id"?: string,"origin_cluster"?: string | null,"origin_lat": number,"origin_lng": number,"seats"?: number,"time": string,"user_id": string
+                  }
+                  Update: {
+                    "bags"?: number,"created_at"?: string,"date"?: string,"dest_cluster"?: string,"flex_minutes"?: number,"id"?: string,"origin_cluster"?: string | null,"origin_lat"?: number,"origin_lng"?: number,"seats"?: number,"time"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "route_watches_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "route_watches_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
       referencedRelation: "public_profiles"
@@ -325,14 +377,14 @@ isOneToOne: true
                   ]
                 },"trips": {
                   Row: {
-                    "auto_approve": boolean,"bags_total": number,"created_at": string,"date": string,"dest_lat": number,"dest_lng": number,"dest_place_id": string | null,"direction": string,"est_distance_m": number | null,"est_duration_s": number | null,"fare_basis": string | null,"fare_high": number | null,"fare_low": number | null,"fare_n": number | null,"gender_pref": string,"host_id": string,"id": string,"leave_at": string | null,"origin_lat": number,"origin_lng": number,"origin_place_id": string | null,"pickup_point": string | null,"route_key": string,"route_polyline": string | null,"seats_total": number,"status": string,"updated_at": string,"vehicle": string,"window_end": string,"window_start": string
+                    "auto_approve": boolean,"bags_total": number,"created_at": string,"date": string,"dest_lat": number,"dest_lng": number,"dest_place_id": string | null,"direction": string,"est_distance_m": number | null,"est_duration_s": number | null,"fare_basis": string | null,"fare_high": number | null,"fare_low": number | null,"fare_n": number | null,"gender_pref": string,"host_id": string,"id": string,"leave_at": string | null,"merged_into": string | null,"origin_lat": number,"origin_lng": number,"origin_place_id": string | null,"pickup_point": string | null,"route_key": string,"route_polyline": string | null,"seats_total": number,"status": string,"updated_at": string,"vehicle": string,"window_end": string,"window_start": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "auto_approve"?: boolean,"bags_total": number,"created_at"?: string,"date": string,"dest_lat": number,"dest_lng": number,"dest_place_id"?: string | null,"direction": string,"est_distance_m"?: number | null,"est_duration_s"?: number | null,"fare_basis"?: string | null,"fare_high"?: number | null,"fare_low"?: number | null,"fare_n"?: number | null,"gender_pref"?: string,"host_id": string,"id"?: string,"leave_at"?: string | null,"origin_lat": number,"origin_lng": number,"origin_place_id"?: string | null,"pickup_point"?: string | null,"route_key": string,"route_polyline"?: string | null,"seats_total": number,"status"?: string,"updated_at"?: string,"vehicle": string,"window_end": string,"window_start": string
+                    "auto_approve"?: boolean,"bags_total": number,"created_at"?: string,"date": string,"dest_lat": number,"dest_lng": number,"dest_place_id"?: string | null,"direction": string,"est_distance_m"?: number | null,"est_duration_s"?: number | null,"fare_basis"?: string | null,"fare_high"?: number | null,"fare_low"?: number | null,"fare_n"?: number | null,"gender_pref"?: string,"host_id": string,"id"?: string,"leave_at"?: string | null,"merged_into"?: string | null,"origin_lat": number,"origin_lng": number,"origin_place_id"?: string | null,"pickup_point"?: string | null,"route_key": string,"route_polyline"?: string | null,"seats_total": number,"status"?: string,"updated_at"?: string,"vehicle": string,"window_end": string,"window_start": string
                   }
                   Update: {
-                    "auto_approve"?: boolean,"bags_total"?: number,"created_at"?: string,"date"?: string,"dest_lat"?: number,"dest_lng"?: number,"dest_place_id"?: string | null,"direction"?: string,"est_distance_m"?: number | null,"est_duration_s"?: number | null,"fare_basis"?: string | null,"fare_high"?: number | null,"fare_low"?: number | null,"fare_n"?: number | null,"gender_pref"?: string,"host_id"?: string,"id"?: string,"leave_at"?: string | null,"origin_lat"?: number,"origin_lng"?: number,"origin_place_id"?: string | null,"pickup_point"?: string | null,"route_key"?: string,"route_polyline"?: string | null,"seats_total"?: number,"status"?: string,"updated_at"?: string,"vehicle"?: string,"window_end"?: string,"window_start"?: string
+                    "auto_approve"?: boolean,"bags_total"?: number,"created_at"?: string,"date"?: string,"dest_lat"?: number,"dest_lng"?: number,"dest_place_id"?: string | null,"direction"?: string,"est_distance_m"?: number | null,"est_duration_s"?: number | null,"fare_basis"?: string | null,"fare_high"?: number | null,"fare_low"?: number | null,"fare_n"?: number | null,"gender_pref"?: string,"host_id"?: string,"id"?: string,"leave_at"?: string | null,"merged_into"?: string | null,"origin_lat"?: number,"origin_lng"?: number,"origin_place_id"?: string | null,"pickup_point"?: string | null,"route_key"?: string,"route_polyline"?: string | null,"seats_total"?: number,"status"?: string,"updated_at"?: string,"vehicle"?: string,"window_end"?: string,"window_start"?: string
                   }
                   Relationships: [
                     {
@@ -352,6 +404,12 @@ isOneToOne: false
       columns: ["host_id"]
 isOneToOne: false
       referencedRelation: "public_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "trips_merged_into_fkey"
+      columns: ["merged_into"]
+isOneToOne: false
+      referencedRelation: "trips"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "trips_origin_place_id_fkey"
@@ -399,7 +457,7 @@ isOneToOne: false
 { Args: { "event": Json }; Returns: Json
                            },
 "leave_trip":
-{ Args: { "p_trip_id": string }; Returns: undefined
+{ Args: { "p_new_host_id"?: string,"p_trip_id": string }; Returns: undefined
                            },
 "mark_paid":
 { Args: { "p_settlement_id": string }; Returns: undefined
@@ -416,8 +474,16 @@ isOneToOne: false
 "respond_join":
 { Args: { "p_approve": boolean,"p_member_id": string }; Returns: undefined
                            },
+"respond_merge":
+{ Args: { "p_accept": boolean,"p_proposal_id": string }; Returns: string
+                           },
 "submit_settlement":
 { Args: { "p_provider": string,"p_split"?: Json,"p_total": number,"p_trip_id": string,"p_vehicle"?: string }; Returns: undefined
+                           },
+"trip_day_counts":
+{ Args: { "p_days"?: number,"p_route_key"?: string }; Returns: {
+              "day": string,"is_peak": boolean,"riders": number,"route_riders": number,"route_trips": number,"trips": number
+            }[]
                            },
 "unregister_push_token":
 { Args: { "p_token": string }; Returns: undefined

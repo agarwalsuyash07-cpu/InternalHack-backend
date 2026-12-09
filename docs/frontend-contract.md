@@ -41,6 +41,8 @@ Client config: `SUPABASE_URL=https://reapdbdeyqavdupeqptv.supabase.co`, key = th
 | `agent_events` | The trip timeline (`step, summary, created_at`), visible only to approved members of that trip. |
 | `settlements` | Settlements of trips where you are an approved member. |
 | `fare_reports`, `tariffs`, `app_config` | Read-only reference data. |
+| `merge_proposals` | Merge suggestions for trips you host: `id, keep_trip_id, drop_trip_id, keep_ok, drop_ok, status (pending/merged/declined/invalid)`. Answer with `respond_merge`. |
+| `route_watches` | Your own saved searches (`date, time, dest_cluster, ...`). Create with `POST /watches`; stop one with a plain `delete`. List only `date >= today`: past ones stay but never match. |
 
 Everything else (jobs, push_tokens, status_events, ...) is invisible to the app.
 
@@ -49,7 +51,8 @@ Phone and UPI ID of co-members: **`get_member_contacts(p_trip_id uuid)`**, which
 
 ### Trip status flow
 `open ↔ full → (confirmed) → awaiting_settlement → settled`, or `cancelled` at any point before settlement. A trip whose
-host rode alone goes to `completed` instead of `awaiting_settlement` (no settle-up).
+host rode alone goes to `completed` instead of `awaiting_settlement` (no settle-up). An open trip can also end as
+`merged`: its riders moved to the trip in `trips.merged_into`, so open that one instead.
 `awaiting_settlement` is set automatically about 60 min after the expected arrival.
 
 ### Member status
@@ -67,7 +70,7 @@ Errors come back as `error.message = "CODE: human message"` and `error.hint = "C
 | `create_trip` | `payload` jsonb (below) | trip `uuid` | `BAD_DIRECTION, BAD_WINDOW, WINDOW_PAST, BAD_VEHICLE, OVER_CAPACITY, BAD_GENDER_PREF, GENDER_REQUIRED, TRAVEL_DETAILS_REQUIRED, BAD_TRAVEL_TYPE, BAD_PLACE, BAD_LOCATION, UNKNOWN_AREA, SAME_AREA` |
 | `request_join` | `p_trip_id, p_seats=1, p_bags=0, p_travel_type='none', p_travel_no, p_travel_date, p_scheduled_time, p_window_start, p_window_end` | member `uuid` | `TRIP_NOT_FOUND, TRIP_NOT_OPEN, ALREADY_MEMBER, BAD_REQUEST, TRIP_FULL, NO_LUGGAGE_SPACE, GENDER_MISMATCH, WINDOW_MISMATCH, TRAVEL_DETAILS_REQUIRED` |
 | `respond_join` | `p_member_id, p_approve bool` | void | `MEMBER_NOT_FOUND, NOT_HOST, NOT_PENDING, TRIP_NOT_OPEN, TRIP_FULL, NO_LUGGAGE_SPACE, GENDER_MISMATCH` |
-| `leave_trip` | `p_trip_id` | void | `TRIP_NOT_FOUND, NOT_MEMBER, TRIP_LOCKED` |
+| `leave_trip` | `p_trip_id, p_new_host_id=null` (host only: the rider who takes over; default is the earliest-joined rider) | void | `TRIP_NOT_FOUND, NOT_MEMBER, NOT_HOST, BAD_NEW_HOST, TRIP_LOCKED` |
 | `cancel_trip` | `p_trip_id` | void | `TRIP_NOT_FOUND, NOT_HOST, TRIP_LOCKED` |
 | `remove_member` | `p_member_id` (host only; approved or `needs_regroup` riders) | void | `MEMBER_NOT_FOUND, NOT_HOST, CANNOT_REMOVE_HOST, NOT_REMOVABLE, TRIP_LOCKED` |
 | `submit_settlement` | `p_trip_id, p_total int, p_provider ('uber','ola','rapido','maya','red_taxi','other'), p_vehicle=null, p_split=null` | void | `NOT_HOST, NOT_AWAITING_SETTLEMENT, ALREADY_SUBMITTED, BAD_TOTAL, BAD_PROVIDER, BAD_VEHICLE, SPLIT_MISMATCH` |
@@ -76,6 +79,8 @@ Errors come back as `error.message = "CODE: human message"` and `error.hint = "C
 | `register_push_token` | `p_token` (`ExponentPushToken[...]`) | void | `BAD_TOKEN` |
 | `unregister_push_token` | `p_token` | void | (none; only removes your own token) |
 | `get_member_contacts` | `p_trip_id` | rows | (none; empty if not allowed) |
+| `respond_merge` | `p_proposal_id, p_accept bool` (either host) | `pending` (waiting for the other host), `merged`, `declined` or `invalid` (the trips changed and no longer fit) | `PROPOSAL_NOT_FOUND, NOT_HOST, PROPOSAL_CLOSED` |
+| `trip_day_counts` | `p_route_key=null` (e.g. `'VIT->MAA'`), `p_days=14` (1–31) | rows `{day, trips, riders, route_trips, route_riders, is_peak}` from today (IST) | (none) |
 
 Any RPC can also return `UNAUTHENTICATED`.
 
@@ -99,6 +104,16 @@ Any RPC can also return `UNAUTHENTICATED`.
 ```
 `scheduled_time` is the departure for `to_hub` and the arrival for `from_hub`. For trains, `travel_date` is the date the
 train starts from its source station.
+
+**Merging trips.** When a new trip is hosted, the backend looks for one open trip on the same route and direction whose
+time is within `app_config.merge_buffer_min` (30 min) and whose riders fit in one cab. Both hosts get a `merge_suggested`
+alert; fetch the proposal from `merge_proposals` by trip id. When both accept, the smaller trip's riders join the bigger
+one, the smaller trip becomes `merged`, pending requests on it are declined, and everyone gets a `merged` alert. The
+agent then re-plans the pickup time.
+
+**Live day counts.** `trips` = trips hosted that day (open, full or confirmed), `riders` = seats booked on them, the
+`route_*` columns are the same for `p_route_key` only, and `is_peak` marks the holiday dates in
+`app_config.vacation_peak_dates`. Re-fetch when the search screen opens.
 
 **`p_split`** (optional custom split): `{ "<member_id>": amount, ... }`. It must list every approved member (host included)
 exactly once, use whole rupees, and add up to `p_total`. By default the total is split equally, rounded to ₹1, with the
@@ -172,6 +187,12 @@ the arrival and `leave_at` is the pickup time.
 // 429: rate limited
 ```
 
+### `POST /watches` (rate limit 20/min per user)
+Same request body as `/search`. Saves it as a route watch: the user gets a `route_match` alert for each new trip that
+`/search` would show them, until the date passes, they delete the watch, or they hold a seat or request on a trip to
+that destination that day. Returns `{ "watch_id": "uuid" }`. `422` past date or unknown destination, `409` already 10
+active watches.
+
 ### Health
 `GET /health` (no auth) and `GET /health/deep` (no auth): DB, queue depth, last monitor run, API usage.
 
@@ -182,6 +203,9 @@ carries a partial `draft` (see above). `429` rate limited: wait for the `Retry-A
 ---
 
 ## 6. Alert types (`alerts.type`)
-`delay, regroup, schedule_change, join_request, approved, declined, settle_up, payment, cancelled, member_left`.
-A rider removed by the host gets a `declined` alert titled "Removed from trip".
+`delay, regroup, schedule_change, join_request, approved, declined, settle_up, payment, cancelled, member_left,
+merge_suggested, merged, route_match`.
+A rider removed by the host gets a `declined` alert titled "Removed from trip"; a pending request on a trip that merged
+away gets one titled "Trip merged". When the host leaves, `member_left` names the new host. `merge_suggested` also comes
+with variants "Merge declined" (the other host said no) and "Merge cancelled" (the trips no longer fit).
 Each alert also arrives as an Expo push with `data = { type, trip_id, alert_id }`. Use `trip_id` to deep-link.

@@ -1,6 +1,7 @@
 from datetime import date, datetime
 from uuid import UUID
 
+import asyncpg
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import AwareDatetime, BaseModel, Field
 
@@ -10,6 +11,7 @@ from app.db import get_config, get_pool
 from app.ratelimit import rate_limited
 from app.services import matcher
 from app.services.fares import FareRange, fare_for, per_head
+from app.templates.messages import IST, ist_hhmm
 
 router = APIRouter(tags=["trips"])
 
@@ -33,6 +35,20 @@ where t.status = 'open' and t.date = $1 and split_part(t.route_key, '->', 2) = $
                   and x.status in ('pending', 'approved', 'needs_regroup'))
 group by t.id, hp.id
 """
+
+
+# Watchers on that day and destination who don't already have a seat on a trip there.
+WATCHES_SQL = """
+select w.*, p.gender, p.gender_pref
+from public.route_watches w join public.profiles p on p.id = w.user_id
+where w.date = $1 and w.dest_cluster = $2
+  and not exists (select 1 from public.trip_members m join public.trips t on t.id = m.trip_id
+                  where m.user_id = w.user_id and m.status in ('pending', 'approved', 'needs_regroup')
+                    and t.status in ('open', 'full', 'confirmed') and t.date = w.date
+                    and split_part(t.route_key, '->', 2) = w.dest_cluster)
+"""
+NO_USER = UUID(int=0)  # TRIPS_SQL hides trips this user is on; nobody, so the new trip stays visible
+MAX_WATCHES = 10
 
 
 class SearchIn(BaseModel):
@@ -161,3 +177,75 @@ async def search(body: SearchIn, user: User = Depends(rate_limited("search", 60)
                 )
             )
     return SearchOut(results=out)
+
+
+class WatchOut(BaseModel):
+    watch_id: UUID
+
+
+@router.post("/watches", response_model=WatchOut)
+async def create_watch(body: SearchIn, user: User = Depends(rate_limited("watch", 20))) -> WatchOut:
+    """Save a search; the user gets a route_match alert for each new trip it would show."""
+    uid = UUID(user.id)
+    today = datetime.now(IST).date()
+    if body.date < today:
+        raise HTTPException(422, "date: in the past")
+    async with get_pool().acquire() as conn:
+        o = await resolve(conn, body.origin, "origin")
+        d = await resolve(conn, body.destination, "destination")
+        if d.cluster is None:
+            raise HTTPException(422, "destination: not near a supported place")
+        if not await conn.fetchval("select exists (select 1 from public.profiles where id = $1)", uid):
+            raise HTTPException(403, "profile missing")
+        n = await conn.fetchval("select count(*) from public.route_watches where user_id = $1 and date >= $2", uid, today)
+        if n >= MAX_WATCHES:
+            raise HTTPException(409, f"at most {MAX_WATCHES} active watches; stop one first")
+        wid = await conn.fetchval(
+            """insert into public.route_watches (user_id, origin_lat, origin_lng, origin_cluster, dest_cluster, date,
+                   time, flex_minutes, seats, bags) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id""",
+            uid, o.lat, o.lng, o.cluster, d.cluster, body.date, body.time, body.flex_minutes, body.seats, body.bags,
+        )  # fmt: skip
+    return WatchOut(watch_id=wid)
+
+
+async def notify_watchers(conn: asyncpg.Connection, trip_id: UUID) -> int:
+    """route_match alert to every watcher the new trip would show up for in /search. Returns how many."""
+    t = await conn.fetchrow(
+        "select date, split_part(route_key, '->', 2) as dc from public.trips where id = $1 and status = 'open'", trip_id
+    )
+    if t is None:
+        return 0
+    watches = await conn.fetch(WATCHES_SQL, t["date"], t["dc"])
+    row = next((r for r in await conn.fetch(TRIPS_SQL, t["date"], t["dc"], NO_USER) if r["id"] == trip_id), None)
+    if not watches or row is None:
+        return 0
+    cand = to_candidate(row)
+    radius = int((await get_config(conn)).get("origin_radius_m", 2000))
+    users = sorted(
+        {
+            w["user_id"]
+            for w in watches
+            if matcher.is_candidate(
+                matcher.SearchQuery(
+                    origin_lat=w["origin_lat"],
+                    origin_lng=w["origin_lng"],
+                    origin_cluster=w["origin_cluster"],
+                    dest_cluster=w["dest_cluster"],
+                    date=w["date"],
+                    time=w["time"],
+                    flex_minutes=w["flex_minutes"],
+                    seats=w["seats"],
+                    bags=w["bags"],
+                    requester=matcher.Person(w["gender"], w["gender_pref"]),
+                ),
+                cand,
+                radius,
+            )
+        }
+    )
+    if users:
+        await conn.execute(
+            "select private.notify($1::uuid[], $2, 'route_match', $3, $4)",
+            users, trip_id, {"time": ist_hhmm(cand.anchor_time)}, str(trip_id),
+        )  # fmt: skip
+    return len(users)

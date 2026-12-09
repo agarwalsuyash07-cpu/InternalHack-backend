@@ -139,3 +139,40 @@ async def test_non_vit_signup_via_auth_api():
         )
     assert r.status_code in (400, 403, 422), r.text
     assert "Only VIT student accounts can sign in." in r.text
+
+
+async def test_route_watches_own_only(conn):
+    a, b = await make_user(conn), await make_user(conn)
+    wid = await conn.fetchval(
+        """insert into public.route_watches (user_id, origin_lat, origin_lng, dest_cluster, date, time)
+           values ($1, 12.9692, 79.1559, 'MAA', current_date + 2, now() + interval '2 days') returning id""",
+        a,
+    )
+    await act_as(conn, b)
+    assert await conn.fetch("select * from public.route_watches where id = $1", wid) == []
+    await conn.execute("delete from public.route_watches where id = $1", wid)  # matches nothing for b
+    async with expect_error(conn, "permission denied"):
+        await conn.execute(
+            """insert into public.route_watches (user_id, origin_lat, origin_lng, dest_cluster, date, time)
+               values ($1, 12.97, 79.15, 'MAA', current_date + 2, now())""",
+            b,
+        )
+    await act_as(conn, a)
+    assert len(await conn.fetch("select * from public.route_watches where id = $1", wid)) == 1
+    await conn.execute("delete from public.route_watches where id = $1", wid)
+    await act_as(conn, None)
+    assert await conn.fetchval("select count(*) from public.route_watches where id = $1", wid) == 0
+
+
+async def test_merge_proposals_hosts_only(conn):
+    a, b, c = await make_user(conn), await make_user(conn), await make_user(conn)
+    t1 = await create_trip(conn, a, hours_ahead=24 * 8)
+    t2 = await create_trip(conn, b, hours_ahead=24 * 8)
+    await conn.execute("select private.propose_merges($1)", t2)
+    for uid, n in ((a, 1), (b, 1), (c, 0)):
+        await act_as(conn, uid)
+        assert await conn.fetchval("select count(*) from public.merge_proposals where drop_trip_id = $1", t2) == n
+    await act_as(conn, a)
+    async with expect_error(conn, "permission denied"):
+        await conn.execute("update public.merge_proposals set keep_ok = true where drop_trip_id = $1", t2)
+    assert t1

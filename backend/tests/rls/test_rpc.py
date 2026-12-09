@@ -248,3 +248,204 @@ async def test_remove_member_host_only_and_notifies(conn):
     assert removed[-1]["payload"]["params"]["variant"] == "removed"
     # The agent re-plans and tells the rest (member_changed approved -> removed).
     assert any(j["payload"]["new_status"] == "removed" for j in await jobs_of(conn, "member_changed"))
+
+
+# --- 1-tap host transfer ---
+
+
+async def test_leave_trip_hands_host_to_chosen_member(conn):
+    a, b = await make_user(conn), await make_user(conn)
+    c = await make_user(conn, name="Chosen Host")
+    trip = await create_trip(conn, a, auto_approve=True)
+    await request_join(conn, b, trip)  # b joined first: the default pick
+    await request_join(conn, c, trip)
+    await act_as(conn, a)
+    await conn.execute("select public.leave_trip($1, $2)", trip, c)
+    await act_as(conn, None)
+    assert await conn.fetchval("select host_id from public.trips where id = $1", trip) == c
+    roles = dict(await conn.fetch("select user_id, role from public.trip_members where trip_id = $1", trip))
+    assert roles[c] == "host" and roles[b] == "member" and roles[a] == "member"
+    left = [j for j in await jobs_of(conn, "notify") if j["payload"]["type"] == "member_left"]
+    p = left[-1]["payload"]["params"]
+    assert p["variant"] == "host" and p["new_host_name"] == "Chosen" and p["new_host_id"] == str(c)
+
+
+async def test_leave_trip_new_host_validation(conn):
+    a, b, d, x = [await make_user(conn) for _ in range(4)]
+    trip = await create_trip(conn, a)
+    mb = await request_join(conn, b, trip)
+    await act_as(conn, a)
+    await conn.execute("select public.respond_join($1, true)", mb)
+    await act_as(conn, None)
+    await request_join(conn, d, trip)  # pending
+    await act_as(conn, a)
+    for bad in (d, x):
+        async with expect_error(conn, "BAD_NEW_HOST"):
+            await conn.execute("select public.leave_trip($1, $2)", trip, bad)
+    await act_as(conn, b)
+    async with expect_error(conn, "NOT_HOST"):
+        await conn.execute("select public.leave_trip($1, $2)", trip, a)
+    await act_as(conn, None)
+    assert await conn.fetchval("select host_id from public.trips where id = $1", trip) == a
+
+
+# --- Merge suggestions (trips 8 days out, clear of the 3-day seed data) ---
+
+FAR = 24 * 8
+
+
+async def merge_pair(conn, **over2):
+    a, b = await make_user(conn, name="Asha Host"), await make_user(conn, name="Bala Host")
+    t1 = await create_trip(conn, a, hours_ahead=FAR)
+    t2 = await create_trip(conn, b, hours_ahead=over2.pop("hours_ahead", FAR), **over2)
+    return a, b, t1, t2
+
+
+async def fits(conn, keep, drop) -> bool:
+    return await conn.fetchval("select private.merge_fits($1, $2)", keep, drop)
+
+
+async def test_merge_fits_rules(conn):
+    a, b, t1, t2 = await merge_pair(conn)
+    assert await fits(conn, t1, t2)
+    # More than 30 min apart.
+    _, _, u1, u2 = await merge_pair(conn, hours_ahead=FAR + 1)
+    assert not await fits(conn, u1, u2)
+    # Over capacity: 1 + 4 seats into a 4-seat sedan.
+    _, _, v1, v2 = await merge_pair(conn, seats=4)
+    assert not await fits(conn, v2, v1)
+    # Same-gender trip vs a rider of another gender.
+    f = await make_user(conn, gender="female")
+    m = await make_user(conn, gender="male", pref="same")
+    w1 = await create_trip(conn, m, hours_ahead=FAR, gender_pref="same")
+    w2 = await create_trip(conn, f, hours_ahead=FAR)
+    assert not await fits(conn, w1, w2)
+    # Different direction.
+    await conn.execute("update public.trips set direction = 'from_hub' where id = $1", t2)
+    assert not await fits(conn, t1, t2)
+    await conn.execute("update public.trips set direction = 'to_hub' where id = $1", t2)
+    # A host already riding on the other trip.
+    await request_join(conn, b, t1)
+    assert not await fits(conn, t1, t2)
+
+
+async def test_merge_proposed_once_per_pair(conn):
+    a, b, t1, t2 = await merge_pair(conn)
+    await conn.execute("select private.propose_merges($1)", t2)
+    await conn.execute("select private.propose_merges($1)", t2)
+    await conn.execute("select private.propose_merges($1)", t1)
+    props = await conn.fetch("select * from public.merge_proposals where $1 in (keep_trip_id, drop_trip_id)", t1)
+    assert len(props) == 1 and props[0]["keep_trip_id"] == t1 and props[0]["drop_trip_id"] == t2
+    sugg = [j["payload"] for j in await jobs_of(conn, "notify") if j["payload"]["type"] == "merge_suggested"]
+    assert sorted((p["user_ids"][0], p["trip_id"]) for p in sugg) == sorted([(str(a), str(t1)), (str(b), str(t2))])
+    assert {p["params"]["other_host_id"] for p in sugg} == {str(a), str(b)}
+
+
+async def proposal(conn, t1, t2):
+    await conn.execute("select private.propose_merges($1)", t2)
+    return await conn.fetchval("select id from public.merge_proposals where $1 in (keep_trip_id, drop_trip_id)", t2)
+
+
+async def respond(conn, uid, pid, accept=True) -> str:
+    await act_as(conn, uid)
+    r = await conn.fetchval("select public.respond_merge($1, $2)", pid, accept)
+    await act_as(conn, None)
+    return r
+
+
+async def test_merge_both_accept_moves_members(conn):
+    a, b, t1, t2 = await merge_pair(conn)
+    c, p = await make_user(conn), await make_user(conn)
+    mc = await request_join(conn, c, t2)
+    await act_as(conn, b)
+    await conn.execute("select public.respond_join($1, true)", mc)
+    await act_as(conn, None)
+    await request_join(conn, p, t2)  # pending on the kept trip: untouched
+    pid = await proposal(conn, t1, t2)
+    # t2 now has more riders, so it survives.
+    assert await conn.fetchval("select keep_trip_id from public.merge_proposals where id = $1", pid) == t2
+    await act_as(conn, c)
+    async with expect_error(conn, "NOT_HOST"):
+        await conn.execute("select public.respond_merge($1, true)", pid)
+    await act_as(conn, None)
+    assert await respond(conn, a, pid) == "pending"
+    assert await respond(conn, b, pid) == "merged"
+    gone = await conn.fetchrow("select status, merged_into from public.trips where id = $1", t1)
+    assert gone["status"] == "merged" and gone["merged_into"] == t2
+    members = dict(await conn.fetch("select user_id, status from public.trip_members where trip_id = $1 and role = 'member'", t2))
+    assert members[a] == "approved" and members[c] == "approved"
+    assert await conn.fetchval("select status from public.trip_members where trip_id = $1 and user_id = $2", t2, p) == "pending"
+    assert any(
+        j["payload"]["trip_id"] == str(t2) and j["payload"]["status"] == "approved" for j in await jobs_of(conn, "join_requested")
+    )
+    notes = {j["payload"]["type"]: j["payload"] for j in await jobs_of(conn, "notify")}
+    assert set(notes["merged"]["user_ids"]) == {str(a), str(b), str(c)}
+
+
+async def test_merge_drop_trip_pending_requests_declined(conn):
+    a, b, t1, t2 = await merge_pair(conn)
+    p = await make_user(conn)
+    await request_join(conn, p, t2)
+    pid = await proposal(conn, t1, t2)  # tie on seats: older t1 survives, t2 goes
+    await respond(conn, a, pid)
+    assert await respond(conn, b, pid) == "merged"
+    assert await conn.fetchval("select status from public.trip_members where trip_id = $1 and user_id = $2", t2, p) == (
+        "declined"
+    )
+    dec = [j["payload"] for j in await jobs_of(conn, "notify") if j["payload"]["type"] == "declined"]
+    assert dec[-1]["user_ids"] == [str(p)] and dec[-1]["params"]["variant"] == "merged"
+
+
+async def test_merge_decline_and_closed(conn):
+    a, b, t1, t2 = await merge_pair(conn)
+    pid = await proposal(conn, t1, t2)
+    assert await respond(conn, b, pid, accept=False) == "declined"
+    sugg = [j["payload"] for j in await jobs_of(conn, "notify") if j["payload"]["type"] == "merge_suggested"]
+    assert sugg[-1]["user_ids"] == [str(a)] and sugg[-1]["params"]["variant"] == "declined"
+    await act_as(conn, a)
+    async with expect_error(conn, "PROPOSAL_CLOSED"):
+        await conn.execute("select public.respond_merge($1, true)", pid)
+
+
+async def test_merge_invalid_at_accept(conn):
+    a, b, t1, t2 = await merge_pair(conn)
+    pid = await proposal(conn, t1, t2)
+    await conn.execute("update public.trips set seats_total = 1 where id = $1", t1)  # no longer fits
+    assert await respond(conn, a, pid) == "invalid"
+    inv = [
+        j["payload"]
+        for j in await jobs_of(conn, "notify")
+        if j["payload"]["type"] == "merge_suggested" and j["payload"]["params"].get("variant") == "invalid"
+    ]
+    assert sorted(u for p in inv for u in p["user_ids"]) == sorted([str(a), str(b)])
+    assert await conn.fetchval("select status from public.trips where id = $1", t2) == "open"
+
+
+# --- Live day counts ---
+
+
+async def counts(conn, route=None) -> dict:
+    a = await make_user(conn)
+    await act_as(conn, a)
+    rows = await conn.fetch("select * from public.trip_day_counts($1, 14)", route)
+    await act_as(conn, None)
+    return {r["day"]: r for r in rows}
+
+
+async def test_trip_day_counts(conn):
+    before = await counts(conn, "VIT->MAA")
+    assert len(before) == 14
+    a, b = await make_user(conn), await make_user(conn)
+    trip = await create_trip(conn, a, hours_ahead=24 * 5, auto_approve=True)
+    await request_join(conn, b, trip, seats=2)
+    day = await conn.fetchval("select date from public.trips where id = $1", trip)
+    await conn.execute(
+        "update public.app_config set value = value || to_jsonb($1::text) where key = 'vacation_peak_dates'", str(day)
+    )
+    after = await counts(conn, "VIT->MAA")
+    assert after[day]["trips"] - before[day]["trips"] == 1
+    assert after[day]["riders"] - before[day]["riders"] == 3
+    assert after[day]["route_trips"] - before[day]["route_trips"] == 1
+    assert after[day]["is_peak"] and not before[day]["is_peak"]
+    other = await counts(conn, "VIT->BLR")
+    assert other[day]["trips"] == after[day]["trips"]  # all-routes total ignores the route filter
