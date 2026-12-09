@@ -7,6 +7,9 @@ let the backend re-plan a trip on its own when a train or flight runs late.
 - **Worker** (FastAPI, one container on Railway): job queue, travel monitor, trip agent, notifier (alerts + Expo push),
   fair-fare engine, and the `/search`, `/estimate` and `/parse-trip` endpoints.
 
+**Status (2026-12-09):** backend milestones 1–5 built, tested and deployed. No app in this repo: the Expo app is built
+separately against [docs/frontend-contract.md](docs/frontend-contract.md). Open items: [docs/remaining-work.md](docs/remaining-work.md).
+
 ## Docs
 
 | | |

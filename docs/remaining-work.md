@@ -1,8 +1,13 @@
 # Remaining work
 
-State on 2026-12-09: the backend for milestones 1–5 is built, tested (123 tests) and deployed. TomTom routes and Aviationstack flights went
-live on prod on 2026-12-09, with the `remove_member` / `unregister_push_token` RPCs. What's left
-needs the app, keys, or a decision. Hackathon submission: 2026-12-11.
+State on 2026-12-09: the backend for milestones 1–5 is built, tested (123 passed, 1 skipped) and deployed; prod
+`/health` is OK. TomTom routes and Aviationstack flights went live on prod on 2026-12-09, with the `remove_member` /
+`unregister_push_token` RPCs. What's left needs the app, keys, or a decision. Hackathon submission: 2026-12-11.
+
+**App status:** this repo is backend only. The team builds the Expo app separately against
+[frontend-contract.md](frontend-contract.md). A personal Expo test harness used to exercise the backend was removed on
+2026-12-09, together with its CORS rule (the worker sends no CORS headers again) and its `http://localhost:8081`
+redirect URLs on prod Supabase. A web build of the app would need CORS added back for its origin.
 
 ## Acceptance checks still open
 
@@ -35,6 +40,9 @@ needs the app, keys, or a decision. Hackathon submission: 2026-12-11.
       `exps://*.on.expo.app` and `exps://*.on.expo.app/**`. Remove the `exps://` entries before launch, and add the
       production build's scheme if it differs.
 - [ ] **Decide on `LLM_REWRITE`** (AI-reworded alerts): off now; on adds ~4 s per alert and uses free Gemini quota.
+- [ ] **Bug: to_hub members with no train or flight** go to `needs_regroup` on approval. `deadline()` uses
+      `window_end` as their arrive-by time, but `leave_at` must also sit inside the window
+      (`backend/app/services/scheduler_math.py`). Decide the intended rule, then fix.
 - [ ] **Confirm product rules** the demo exposed: the trip follows its host when the host is late; regrouped members
       get a pending request (not a seat) on the other trip.
 
@@ -55,6 +63,26 @@ needs the app, keys, or a decision. Hackathon submission: 2026-12-11.
 - [ ] `/parse-trip` could also suggest the time window (it fills everything else).
 - [ ] Throughput (~1 job/s): fewer round trips per agent run (e.g. batch the per-step checkpoint and event writes).
 - [ ] Move rate limits, the route cache and provider cooldowns to Postgres if the worker ever runs more than one copy.
+
+## Gaps against the app's screen list (v2, 2026-12-09)
+
+The app team's screen list asks for things the backend doesn't support yet. Until they're built, the app should hide
+them or work around them as noted.
+
+- [ ] **Delete account** (Settings): there's no RPC or endpoint. It needs a `delete_account` RPC or worker endpoint
+      that leaves or cancels the user's trips, removes their push tokens, deletes or anonymises the profile and
+      deletes the auth user. Decide first what happens to trips they host and to unpaid settlements.
+- [ ] **Notification toggles** (Settings): nothing stores them. Today push is on when a token is registered and off
+      after `unregister_push_token`. Per-type toggles need a column (e.g. `profiles.notify_prefs jsonb`) that the
+      notifier checks before it sends a push. In-app alerts would still be written.
+- [ ] **"searching" and "matched" status chips** (My Trips): these statuses don't exist. Map them in the app (open trip
+      → searching, approved member → matched; regrouped = `needs_regroup`, settle up = `awaiting_settlement`) or
+      agree on new names.
+- [ ] **Route on the Results map**: `/search` returns no route line. `trips.route_polyline` (filled once the agent
+      plans the trip) could be added to the results cheaply. Until then, Results shows start and destination pins.
+- [ ] **Per-head fare on Trip Detail**: `trips` stores only the total fare range (it depends on route, vehicle and
+      time, not headcount). The app divides it by the seats taken, which can round differently from `/search`'s
+      `per_head_*`. Expose per-head on the trip (a view or RPC) if the two must match exactly.
 
 ## Outside the backend
 
