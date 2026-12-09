@@ -5,8 +5,8 @@ State on 2026-12-09: the backend for milestones 1–5 is built, tested (123 pass
 `unregister_push_token` RPCs. What's left needs the app, keys, or a decision. Hackathon submission: 2026-12-11.
 
 2026-12-10: trip merge suggestions, route watches, 1-tap host transfer and live day counts are built and tested locally
-(138 passed, 1 skipped). They are **not on prod yet**: the migration `20261210000001_merge_watch_transfer_counts.sql`
-and a worker deploy are still to do.
+(138 passed, 1 skipped) and live on prod (migration `20261210000001_merge_watch_transfer_counts.sql` applied, worker
+redeployed). First real check: two students hosting the same route within 30 min should both get a merge alert.
 
 **App status:** this repo is backend only. The team builds the Expo app separately against
 [frontend-contract.md](frontend-contract.md). A personal Expo test harness used to exercise the backend was removed on
