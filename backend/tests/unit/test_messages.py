@@ -35,3 +35,10 @@ def test_ist_formatting():
 
 def test_templates_cover_alert_types():
     assert {k.split(".")[0] for k in TEMPLATES} == set(ALERT_TYPES)
+
+
+def test_removed_variant():
+    assert render("declined", {"variant": "removed", "route": "VIT → MAA"}) == (
+        "Removed from trip",
+        "The host removed you from the VIT → MAA trip.",
+    )

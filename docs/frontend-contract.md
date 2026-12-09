@@ -23,7 +23,8 @@ Client config: `SUPABASE_URL=https://reapdbdeyqavdupeqptv.supabase.co`, key = th
   which comes back in the redirect as `error_description`. Show it as is.
 - On first sign-in, a `profiles` row is created automatically with `full_name`, `email` and `avatar_url` from Google.
   Ask the user to fill in `gender`, `phone`, `upi_id` and `gender_pref` (direct update on `profiles`, see below).
-- After sign-in, call `register_push_token(<ExpoPushToken[...]>)`.
+- After sign-in, call `register_push_token(<ExpoPushToken[...]>)`. Before signing out, call
+  `unregister_push_token(<same token>)`, or the device keeps receiving that account's pushes.
 
 ---
 
@@ -47,7 +48,8 @@ Phone and UPI ID of co-members: **`get_member_contacts(p_trip_id uuid)`**, which
 `{user_id, full_name, phone, upi_id}[]` only when you and they are both approved members of that trip. Otherwise it returns an empty list.
 
 ### Trip status flow
-`open → full ↔ open → (confirmed) → awaiting_settlement → settled`, or `cancelled` at any point before settlement.
+`open ↔ full → (confirmed) → awaiting_settlement → settled`, or `cancelled` at any point before settlement. A trip whose
+host rode alone goes to `completed` instead of `awaiting_settlement` (no settle-up).
 `awaiting_settlement` is set automatically about 60 min after the expected arrival.
 
 ### Member status
@@ -67,10 +69,12 @@ Errors come back as `error.message = "CODE: human message"` and `error.hint = "C
 | `respond_join` | `p_member_id, p_approve bool` | void | `MEMBER_NOT_FOUND, NOT_HOST, NOT_PENDING, TRIP_NOT_OPEN, TRIP_FULL, NO_LUGGAGE_SPACE, GENDER_MISMATCH` |
 | `leave_trip` | `p_trip_id` | void | `TRIP_NOT_FOUND, NOT_MEMBER, TRIP_LOCKED` |
 | `cancel_trip` | `p_trip_id` | void | `TRIP_NOT_FOUND, NOT_HOST, TRIP_LOCKED` |
+| `remove_member` | `p_member_id` (host only; approved or `needs_regroup` riders) | void | `MEMBER_NOT_FOUND, NOT_HOST, CANNOT_REMOVE_HOST, NOT_REMOVABLE, TRIP_LOCKED` |
 | `submit_settlement` | `p_trip_id, p_total int, p_provider ('uber','ola','rapido','maya','red_taxi','other'), p_vehicle=null, p_split=null` | void | `NOT_HOST, NOT_AWAITING_SETTLEMENT, ALREADY_SUBMITTED, BAD_TOTAL, BAD_PROVIDER, BAD_VEHICLE, SPLIT_MISMATCH` |
 | `mark_paid` | `p_settlement_id` | void | `SETTLEMENT_NOT_FOUND, NOT_YOUR_SETTLEMENT` |
 | `confirm_paid` | `p_settlement_id` | void | `SETTLEMENT_NOT_FOUND, NOT_HOST` |
 | `register_push_token` | `p_token` (`ExponentPushToken[...]`) | void | `BAD_TOKEN` |
+| `unregister_push_token` | `p_token` | void | (none; only removes your own token) |
 | `get_member_contacts` | `p_trip_id` | rows | (none; empty if not allowed) |
 
 Any RPC can also return `UNAUTHENTICATED`.
@@ -132,7 +136,7 @@ The full schema is the worker's OpenAPI at `GET /openapi.json` (Swagger UI at `/
 { "results": [ { "trip_id": "uuid", "route_key": "VIT->MAA", "leave_at": "...", "window_start": "...", "window_end": "...",
     "vehicle": "sedan", "seats_left": 2, "bags_left": 1, "gender_pref": "any", "member_genders": ["male","female"],
     "host": {"id": "uuid", "full_name": "...", "avatar_url": null},
-    "fare_low": 2800, "fare_high": 3300, "per_head_low": 710, "per_head_high": 830, "fare_basis": "paid_fares", "fare_n": 14,
+    "fare_low": 2800, "fare_high": 3300, "per_head_low": 700, "per_head_high": 830, "fare_basis": "paid_fares", "fare_n": 14,
     "score": 12.5, "origin_distance_m": 350 } ] }
 ```
 
@@ -161,6 +165,8 @@ the arrival and `leave_at` is the pickup time.
   "missing": [] }
 // 422 (couldn't read everything): same draft shape with nulls for what wasn't understood → prefill and show the form
 { "detail": "Some details are missing.", "draft": { ... }, "missing": ["travel_date", "time"] }
+// If the LLM call itself failed, detail is "Couldn't read that; please check the form." and draft comes from the
+// built-in rule-based parser. Handle both the same way.
 // `time` is the train/flight time when one is given, otherwise when they want to leave (IST). You still pick the
 // window (window_start/window_end) in the form. null seats/bags/vehicle/gender_pref = use the form defaults.
 // 429: rate limited
@@ -177,4 +183,5 @@ carries a partial `draft` (see above). `429` rate limited: wait for the `Retry-A
 
 ## 6. Alert types (`alerts.type`)
 `delay, regroup, schedule_change, join_request, approved, declined, settle_up, payment, cancelled, member_left`.
+A rider removed by the host gets a `declined` alert titled "Removed from trip".
 Each alert also arrives as an Expo push with `data = { type, trip_id, alert_id }`. Use `trip_id` to deep-link.

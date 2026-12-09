@@ -111,6 +111,46 @@ class AeroDataBoxClient:
         return TravelStatus(dep, arr, _flight_status(text), text, {"status": text, "dep": dep, "arr": arr})
 
 
+def _minutes_late(sched: str | None, est: str | None) -> int | None:
+    if not (sched and est):
+        return None
+    t = lambda s: datetime.fromisoformat(s.replace(" ", "T"))  # noqa: E731
+    return round((t(est) - t(sched)).total_seconds() / 60)
+
+
+class AviationstackClient:
+    """Aviationstack real-time flights: GET /v1/flights?flight_iata= (the flight_date filter is paid-only, so the
+    day is picked here). Times are local but labelled +00:00, so only differences and `delay` (minutes) are used.
+    Docs: https://docs.apilayer.com/aviationstack/docs/api-documentation"""
+
+    provider = "aviationstack"
+    STATUS = {"active": "departed", "landed": "arrived", "cancelled": "cancelled"}
+
+    def __init__(self, api_key: str, http: httpx.AsyncClient | None = None):
+        self.http = http or httpx.AsyncClient(base_url="https://api.aviationstack.com")
+        self.api_key = api_key
+
+    async def fetch(self, travel_no: str, travel_date: date) -> TravelStatus:
+        ident = travel_no.replace(" ", "").upper()
+        body = await _get(self.http, "/v1/flights", params={"flight_iata": ident, "access_key": self.api_key})
+        if err := body.get("error"):
+            code = str(err.get("code") or "error")
+            # Quota errors cool the provider down like a 429; anything else (bad key, bad params) is final.
+            raise ProviderError(f"aviationstack {code}", retryable="limit" in code, status_code=429 if "limit" in code else 400)
+        f = next((x for x in body.get("data") or [] if x.get("flight_date") == travel_date.isoformat()), None)
+        if f is None:
+            raise ProviderError("no flight on that date", retryable=False, status_code=204)
+        dep, arr = f.get("departure") or {}, f.get("arrival") or {}
+        dep_delay, arr_delay = (
+            leg["delay"] if isinstance(leg.get("delay"), int) else _minutes_late(leg.get("scheduled"), leg.get("estimated"))
+            for leg in (dep, arr)
+        )
+        text = str(f.get("flight_status") or "")
+        return TravelStatus(
+            dep_delay, arr_delay, self.STATUS.get(text, "ok"), text, {"status": text, "dep": dep_delay, "arr": arr_delay}
+        )
+
+
 class AeroApiClient:
     """FlightAware AeroAPI: GET /aeroapi/flights/{ident}."""
 
@@ -176,6 +216,8 @@ def get_travel_clients(pool: asyncpg.Pool) -> dict[str, list[TravelClient]]:
         return {"train": [MockTravelClient(pool, "train")], "flight": [MockTravelClient(pool, "flight")]}
     # Demo rows (/demo/inject-delay) win over real providers and cost no quota.
     flights: list[TravelClient] = [MockTravelClient(pool, "flight", "demo", override=True)]
+    if s.aviationstack_key:
+        flights.append(AviationstackClient(s.aviationstack_key))
     if s.aerodatabox_api_key:
         flights.append(AeroDataBoxClient(s.aerodatabox_api_key))
     if s.aeroapi_key:

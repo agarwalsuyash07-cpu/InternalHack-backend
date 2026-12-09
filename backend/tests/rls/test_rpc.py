@@ -209,3 +209,42 @@ async def test_job_idempotency_key_dedupes(conn):
     await conn.execute("select private.enqueue_job('notify', '{}'::jsonb, 'dup-key')")
     await conn.execute("select private.enqueue_job('notify', '{}'::jsonb, 'dup-key')")
     assert await conn.fetchval("select count(*) from public.jobs where idempotency_key = 'dup-key'") == 1
+
+
+async def test_unregister_push_token_only_own(conn):
+    a, b = await make_user(conn), await make_user(conn)
+    await act_as(conn, a)
+    await conn.execute("select public.register_push_token('ExponentPushToken[sign-out]')")
+    await act_as(conn, b)  # someone else's token is left alone
+    await conn.execute("select public.unregister_push_token('ExponentPushToken[sign-out]')")
+    await act_as(conn, None)
+    assert await conn.fetchval("select count(*) from public.push_tokens where expo_token = 'ExponentPushToken[sign-out]'") == 1
+    await act_as(conn, a)
+    await conn.execute("select public.unregister_push_token('ExponentPushToken[sign-out]')")
+    await conn.execute("select public.unregister_push_token('ExponentPushToken[never-registered]')")  # no error
+    await act_as(conn, None)
+    assert await conn.fetchval("select count(*) from public.push_tokens where expo_token = 'ExponentPushToken[sign-out]'") == 0
+
+
+async def test_remove_member_host_only_and_notifies(conn):
+    a, b, c = [await make_user(conn) for _ in range(3)]
+    trip = await create_trip(conn, a, auto_approve=True)
+    mb = await request_join(conn, b, trip)
+    mc = await request_join(conn, c, trip)
+    ma = await conn.fetchval("select id from public.trip_members where trip_id = $1 and user_id = $2", trip, a)
+    await act_as(conn, b)
+    async with expect_error(conn, "NOT_HOST"):
+        await conn.execute("select public.remove_member($1)", mc)
+    await act_as(conn, a)
+    async with expect_error(conn, "CANNOT_REMOVE_HOST"):
+        await conn.execute("select public.remove_member($1)", ma)
+    await conn.execute("select public.remove_member($1)", mb)
+    async with expect_error(conn, "NOT_REMOVABLE"):
+        await conn.execute("select public.remove_member($1)", mb)
+    await act_as(conn, None)
+    assert await conn.fetchval("select status from public.trip_members where id = $1", mb) == "removed"
+    removed = [j for j in await jobs_of(conn, "notify") if j["payload"]["type"] == "declined"]
+    assert removed and removed[-1]["payload"]["user_ids"] == [str(b)]
+    assert removed[-1]["payload"]["params"]["variant"] == "removed"
+    # The agent re-plans and tells the rest (member_changed approved -> removed).
+    assert any(j["payload"]["new_status"] == "removed" for j in await jobs_of(conn, "member_changed"))

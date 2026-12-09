@@ -45,6 +45,7 @@ TEMPLATES: dict[str, tuple[str, str]] = {
     "join_request.regroup": ("Regroup request on {route}", "{name} needs a seat after a delay on their trip."),
     "approved": ("You're in!", "Your seat on the {route} trip is confirmed."),
     "declined": ("Request declined", "Your request for the {route} trip was declined."),
+    "declined.removed": ("Removed from trip", "The host removed you from the {route} trip."),
     "member_left": ("{name} left {route}", "{name} left the trip.{fare_line}"),
     "cancelled": ("Trip cancelled", "The {route} trip was cancelled."),
     "settle_up": ("Settle up", "You owe ₹{amount} for the {route} trip."),

@@ -10,6 +10,8 @@
 | Session pooler (`:5432`), not the transaction pooler | Advisory locks and prepared statements need a session. The direct host is IPv6-only and Railway's IPv6 egress isn't documented. |
 | Worker in Singapore, database in Mumbai | Railway has no Indian region; Singapore is closest. Cost: about one job per second. |
 | Every external API has a Real and a Mock client, picked by env | Tests and demos run without keys or quota; prod switches per provider. |
+| Aviationstack for flights, not AeroDataBox | AeroDataBox needs paid credits. Aviationstack's free plan (100 calls/month, HTTPS) covers a demo and light use; a real launch needs its paid plan (non-commercial terms on free). |
+| TomTom for routes, not Google | Google Routes needs a verified billing account, which we couldn't get. TomTom's free tier (2,500 calls/day, no card) is traffic-aware like Google's; OpenRouteService is free too but has no traffic, so drive times would be worse. The route cache (24 h) keeps us far below the limit. |
 | Demo rows win over real providers | A live demo can't depend on a real train being late, and must not burn the tiny RailRadar quota. |
 | Adaptive polling + daily budget + one fetch per train per cycle | RailRadar's free tier is 100 calls/month. Polling only near departure/arrival, and soonest trains first, spends it where it matters. |
 | Missing or failed travel data never reschedules | A wrong reschedule is worse than none; members show `unknown` instead. |
@@ -33,8 +35,11 @@
 - **Deploys**: jobs cut off mid-batch by a deploy wait up to 5 minutes before they're retried.
 - **RailRadar free quota**: ~3 calls a day. Only cancellation is mapped from its status text (the full list isn't
   published); departure/arrival at *our* station is inferred from time, because members don't store a station code.
-- **Flights**: no live data until an AeroDataBox key is set. AeroAPI's field names are unverified (`TODO(verify)`).
-- **Routes**: without a Google Routes key, distance and drive time are approximations (straight line × 1.3, 45 km/h).
+- **Flights**: live data comes from Aviationstack (`AVIATIONSTACK_KEY`, verified live 2026-12-09). The free plan is 100
+  calls/month (3/day budget), non-commercial only, and can't filter by date, so the client picks `flight_date` from the
+  reply. Its times are local but labelled `+00:00`; only `delay` and scheduled-vs-estimated differences are used.
+  AeroDataBox (needs paid credits) and AeroAPI stay as optional fallbacks; AeroAPI's fields are unverified.
+- **Routes**: without a TomTom key, distance and drive time are approximations (straight line × 1.3, 45 km/h).
 - **Gemini free tier**: its request limits for this model weren't published where we looked; when exhausted,
   `/parse-trip` falls back to the rule-based parser and rewording to the template.
 - **`/parse-trip`** fills places, date, time, travel, seats, bags, vehicle and gender preference, not the time window.

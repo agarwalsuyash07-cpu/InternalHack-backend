@@ -8,3 +8,10 @@ __pycache__/
 .ruff_cache/
 supabase/.temp/
 supabase/.branches/
+
+# brainstorm mockups
+.superpowers/
+
+# Personal backend test app (Expo), kept out of this repo
+frontend/
+.impeccable/

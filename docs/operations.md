@@ -21,10 +21,11 @@ Defaults in `backend/app/config.py` point at the local stack with every provider
 | `SUPABASE_URL` | `https://reapdbdeyqavdupeqptv.supabase.co` | JWT issuer + JWKS location. |
 | `SUPABASE_JWT_SECRET` | unset | Only for legacy HS256 projects. |
 | `ADMIN_SECRET` | set | `X-Admin-Secret` for `/demo/*`. |
-| `TRAVEL_PROVIDER` | `real` | `real`: demo rows → RailRadar / AeroDataBox / AeroAPI. `mock`: demo rows only, on time otherwise. |
+| `TRAVEL_PROVIDER` | `real` | `real`: demo rows → RailRadar (trains) / Aviationstack → AeroDataBox → AeroAPI (flights). `mock`: demo rows only, on time otherwise. |
 | `RAILRADAR_API_KEY` | set | Trains. |
-| `AERODATABOX_API_KEY`, `AEROAPI_KEY` | unset | Flights; a provider without a key is skipped (status `unknown`). |
-| `ROUTES_PROVIDER`, `GOOGLE_MAPS_KEY` | `mock` (default), unset | `real` uses Google Routes; otherwise haversine × 1.3 at 45 km/h. |
+| `AVIATIONSTACK_KEY` | set | Flights. Free plan 100 calls/month; daily budget `app_config.api_budgets.aviationstack` = 3. |
+| `AERODATABOX_API_KEY`, `AEROAPI_KEY` | unset | Optional flight fallbacks; a provider without a key is skipped (status `unknown`). |
+| `ROUTES_PROVIDER`, `TOMTOM_API_KEY` | `tomtom` + key (set on prod 2026-12-09); `mock` is the default | `tomtom` uses TomTom Routing (traffic-aware, free 2,500 calls/day, no card); without a key, or on any TomTom error, haversine × 1.3 at 45 km/h. |
 | `PUSH_PROVIDER` | `real` | Expo push. `EXPO_ACCESS_TOKEN` only if Expo enhanced push security is on. |
 | `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL` | `gemini`, set, default `gemini-3.5-flash-lite` | `anthropic` also works (paid). `mock` = rule-based parser. |
 | `LLM_REWRITE` | `false` (default) | Lets the LLM reword alert bodies (+~4 s per alert, uses free quota). |
@@ -50,7 +51,7 @@ The app only ever gets the Supabase **publishable** key and the worker URL.
 
 ## Deploy
 
-Run from the repo root unless noted. CI must be green first (lint + 107 tests against a fresh local Supabase).
+Run from the repo root unless noted. CI must be green first (lint + 123 tests against a fresh local Supabase).
 
 ```bash
 # 1. Database migrations (only if supabase/migrations changed)

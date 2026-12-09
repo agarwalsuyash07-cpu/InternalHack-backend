@@ -76,7 +76,7 @@ Runs every 5 minutes (and on `/demo/tick-now`).
 2. Poll only when due, around the member's expected time (scheduled + current delay): nothing until 6 h before,
    every 30 min from 6 h to 2 h, every 10 min in the last 2 h. `to_hub` members are watched until departure;
    `from_hub` members until arrival + 30 min. Stop on `departed` (to_hub), `arrived` or `cancelled`.
-3. Provider chain: demo row (if any) → RailRadar for trains; demo row → AeroDataBox → AeroAPI for flights. Each real
+3. Provider chain: demo row (if any) → RailRadar for trains; demo row → Aviationstack → AeroDataBox → AeroAPI for flights (each only if its key is set). Each real
    provider first takes a call from its daily budget (`api_usage`, atomic). 429/5xx puts the provider on a 10-minute
    cooldown and tries the next one, once. "Not found" stops the chain.
 4. Success: store a `status_events` row, update each member's delay and status, and enqueue `travel_status_changed`

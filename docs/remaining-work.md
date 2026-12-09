@@ -1,6 +1,7 @@
 # Remaining work
 
-State on 2026-12-09: the backend for milestones 1–5 is built, tested (107 tests, CI green) and deployed. What's left
+State on 2026-12-09: the backend for milestones 1–5 is built, tested (123 tests) and deployed. TomTom routes and Aviationstack flights went
+live on prod on 2026-12-09, with the `remove_member` / `unregister_push_token` RPCs. What's left
 needs the app, keys, or a decision. Hackathon submission: 2026-12-11.
 
 ## Acceptance checks still open
@@ -15,10 +16,12 @@ needs the app, keys, or a decision. Hackathon submission: 2026-12-11.
 
 ## Keys and accounts (each feature has a working fallback today)
 
-- [ ] **Google Routes** (`GOOGLE_MAPS_KEY` + `ROUTES_PROVIDER=real`): real distance and drive time instead of the
-      straight-line estimate. Needs a Google Cloud project with billing and the Routes API enabled (~10k free calls/month).
-- [ ] **AeroDataBox** via API.market (`AERODATABOX_API_KEY`): live flight status. Without it flights stay `unknown`.
-- [ ] **AeroAPI** (FlightAware, `AEROAPI_KEY`), optional fallback for flights. Verify its field names after the first call.
+- [x] **TomTom on prod** (`TOMTOM_API_KEY` + `ROUTES_PROVIDER=tomtom` on Railway, 2026-12-09). Worker logs
+      `routes="tomtom"`; the first fare estimate from the app is the end-to-end check.
+- [x] **Aviationstack on prod** (`AVIATIONSTACK_KEY` on Railway, 2026-12-09). Free plan is 100 calls/month
+      (3/day budget) and non-commercial; move to the paid plan before a real launch.
+- [ ] **AeroAPI** (FlightAware, `AEROAPI_KEY`), optional fallback for flights. The key in `backend/.env` (2026-12-09)
+      was rejected by FlightAware ("Invalid API key") and by API.market; check where it came from.
 - [ ] **Expo access token** (`EXPO_ACCESS_TOKEN`): only if Expo "enhanced push security" is turned on.
 
 ## Before real students use it
@@ -28,8 +31,9 @@ needs the app, keys, or a decision. Hackathon submission: 2026-12-11.
       Don't run `/demo/reset` on prod afterwards.
 - [ ] **Google sign-in audience**: if the OAuth consent screen is "External / Testing", only listed test users can sign
       in. Publish it, or use "Internal" if the VIT Google Workspace allows it.
-- [ ] **Redirect URLs for production builds**: Supabase allows `rideshare-vit://**` and `exp://**`. Add the production
-      build's scheme if it differs.
+- [ ] **Redirect URLs for production builds**: Supabase allows `rideshare-vit://**`, `exp://**` and, for Expo's tunnel,
+      `exps://*.on.expo.app` and `exps://*.on.expo.app/**`. Remove the `exps://` entries before launch, and add the
+      production build's scheme if it differs.
 - [ ] **Decide on `LLM_REWRITE`** (AI-reworded alerts): off now; on adds ~4 s per alert and uses free Gemini quota.
 - [ ] **Confirm product rules** the demo exposed: the trip follows its host when the host is late; regrouped members
       get a pending request (not a seat) on the other trip.

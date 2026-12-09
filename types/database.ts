@@ -407,6 +407,9 @@ isOneToOne: false
 "register_push_token":
 { Args: { "p_token": string }; Returns: undefined
                            },
+"remove_member":
+{ Args: { "p_member_id": string }; Returns: undefined
+                           },
 "request_join":
 { Args: { "p_bags"?: number,"p_scheduled_time"?: string,"p_seats"?: number,"p_travel_date"?: string,"p_travel_no"?: string,"p_travel_type"?: string,"p_trip_id": string,"p_window_end"?: string,"p_window_start"?: string }; Returns: string
                            },
@@ -415,6 +418,9 @@ isOneToOne: false
                            },
 "submit_settlement":
 { Args: { "p_provider": string,"p_split"?: Json,"p_total": number,"p_trip_id": string,"p_vehicle"?: string }; Returns: undefined
+                           },
+"unregister_push_token":
+{ Args: { "p_token": string }; Returns: undefined
                            }
           }
           Enums: {

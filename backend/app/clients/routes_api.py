@@ -1,5 +1,5 @@
-"""Google Routes API computeRoutes (real) and a deterministic mock. Docs:
-https://developers.google.com/maps/documentation/routes/compute_route_directions
+"""TomTom Routing API calculateRoute (traffic-aware, free 2,500 calls/day) and a deterministic mock. Docs:
+https://developer.tomtom.com/routing-api/documentation/routing/calculate-route
 """
 
 from dataclasses import dataclass
@@ -12,8 +12,7 @@ from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponen
 from app.config import get_settings
 from app.services.matcher import haversine_m
 
-URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
-FIELD_MASK = "routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline"
+URL = "https://api.tomtom.com/routing/1/calculateRoute"
 
 
 @dataclass(frozen=True)
@@ -42,30 +41,40 @@ def _retryable(e: BaseException) -> bool:
     )
 
 
-class GoogleRoutesClient:
+def encode_polyline(points: list[tuple[float, float]]) -> str:
+    """Google encoded-polyline format (precision 5), kept so trips.route_polyline stays app-compatible."""
+    out, prev_lat, prev_lng = [], 0, 0
+    for lat, lng in points:
+        ilat, ilng = round(lat * 1e5), round(lng * 1e5)
+        for v in (ilat - prev_lat, ilng - prev_lng):
+            v = ~(v << 1) if v < 0 else v << 1
+            while v >= 0x20:
+                out.append(chr((0x20 | (v & 0x1F)) + 63))
+                v >>= 5
+            out.append(chr(v + 63))
+        prev_lat, prev_lng = ilat, ilng
+    return "".join(out)
+
+
+class TomTomRoutesClient:
     def __init__(self, api_key: str, http: httpx.AsyncClient | None = None):
         self.api_key = api_key
         self.http = http or httpx.AsyncClient(timeout=8)
 
     @retry(retry=retry_if_exception(_retryable), stop=stop_after_attempt(3), wait=wait_exponential(0.5, max=4), reraise=True)
     async def compute(self, o_lat, o_lng, d_lat, d_lng, departure=None) -> RouteResult:
-        body = {
-            "origin": {"location": {"latLng": {"latitude": o_lat, "longitude": o_lng}}},
-            "destination": {"location": {"latLng": {"latitude": d_lat, "longitude": d_lng}}},
-            "travelMode": "DRIVE",
-            "routingPreference": "TRAFFIC_AWARE",
-            "units": "METRIC",
-        }
-        # API rejects past departure times for DRIVE; omit -> "now".
+        params = {"key": self.api_key, "travelMode": "car", "traffic": "true", "routeType": "fastest"}
+        # departAt must be in the future; omitted -> "now" (live traffic).
         if departure and departure > datetime.now(UTC):
-            body["departureTime"] = departure.astimezone(UTC).isoformat().replace("+00:00", "Z")
-        r = await self.http.post(URL, json=body, headers={"X-Goog-Api-Key": self.api_key, "X-Goog-FieldMask": FIELD_MASK})
+            params["departAt"] = departure.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        r = await self.http.get(f"{URL}/{o_lat},{o_lng}:{d_lat},{d_lng}/json", params=params)
         r.raise_for_status()
         route = r.json()["routes"][0]
+        points = [(p["latitude"], p["longitude"]) for leg in route.get("legs", []) for p in leg.get("points", [])]
         return RouteResult(
-            int(route["distanceMeters"]),
-            int(float(route["duration"].rstrip("s"))),
-            route.get("polyline", {}).get("encodedPolyline"),
+            int(route["summary"]["lengthInMeters"]),
+            int(route["summary"]["travelTimeInSeconds"]),
+            encode_polyline(points) if points else None,
             False,
         )
 
@@ -78,6 +87,6 @@ class MockRoutesClient:
 
 def get_routes_client() -> RoutesClient:
     s = get_settings()
-    if s.routes_provider == "real" and s.google_maps_key:
-        return GoogleRoutesClient(s.google_maps_key)
+    if s.routes_provider == "tomtom" and s.tomtom_api_key:
+        return TomTomRoutesClient(s.tomtom_api_key)
     return MockRoutesClient()

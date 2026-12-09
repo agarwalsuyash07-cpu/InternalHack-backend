@@ -15,6 +15,8 @@ run_id: ContextVar[str | None] = ContextVar("run_id", default=None)
 # Last line of defence: whatever slips into a log line, these never leave the process.
 SCRUB = [
     (re.compile(r"ExponentPushToken\[[^\]]*\]"), "ExponentPushToken[***]"),
+    # API keys sent as query params (TomTom, AviationStack) appear in httpx error messages.
+    (re.compile(r"([?&](?:key|apikey|api_key|access_key)=)[^&\s'\"]+"), r"\1***"),
     (re.compile(r"eyJ[\w-]+\.[\w-]+\.[\w-]+"), "<jwt>"),
     (re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*"), "<email/upi>"),
     (re.compile(r"(?<![\w-])(?:\+?91[\s-]?)?[6-9]\d{9}(?![\w-])"), "<phone>"),

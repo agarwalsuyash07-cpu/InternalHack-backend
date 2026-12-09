@@ -15,8 +15,9 @@ class Settings(BaseSettings):
     supabase_jwt_secret: str = ""
     supabase_jwt_audience: str = "authenticated"
 
-    google_maps_key: str = ""
+    tomtom_api_key: str = ""
     railradar_api_key: str = ""
+    aviationstack_key: str = ""
     aerodatabox_api_key: str = ""
     aeroapi_key: str = ""
 
@@ -30,7 +31,7 @@ class Settings(BaseSettings):
     admin_secret: str = ""
 
     travel_provider: Literal["real", "mock"] = "mock"
-    routes_provider: Literal["real", "mock"] = "mock"
+    routes_provider: Literal["tomtom", "mock"] = "mock"
 
     log_level: str = "INFO"
     job_poll_seconds: float = 2.0
