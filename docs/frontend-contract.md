@@ -122,7 +122,7 @@ Use `postgres_changes` (RLS applies, so you only get rows you can read):
 Base URL: `EXPO_PUBLIC_WORKER_URL`. Send `Authorization: Bearer <supabase access_token>` (from `supabase.auth.getSession()`).
 The full schema is the worker's OpenAPI at `GET /openapi.json` (Swagger UI at `/docs`).
 
-### `POST /search`
+### `POST /search` (rate limit 60/min per user)
 ```jsonc
 // request
 { "origin": {"place_id": "uuid"} | {"lat": 12.97, "lng": 79.15},
@@ -136,7 +136,7 @@ The full schema is the worker's OpenAPI at `GET /openapi.json` (Swagger UI at `/
     "score": 12.5, "origin_distance_m": 350 } ] }
 ```
 
-### `POST /estimate`
+### `POST /estimate` (rate limit 60/min per user)
 ```jsonc
 // request
 { "origin": {...}, "destination": {...}, "date": "2026-12-10", "time": "2026-12-10T08:10:00Z",
@@ -170,7 +170,8 @@ the arrival and `leave_at` is the pickup time.
 `GET /health` (no auth) and `GET /health/deep` (no auth): DB, queue depth, last monitor run, API usage.
 
 ### Errors
-`401` invalid or missing token. `422` validation error (FastAPI format, `detail[]`). `429` rate limited.
+`401` invalid or missing token. `422` validation error (FastAPI format, `detail[]`), except `/parse-trip`, whose 422
+carries a partial `draft` (see above). `429` rate limited: wait for the `Retry-After` seconds (60).
 
 ---
 
