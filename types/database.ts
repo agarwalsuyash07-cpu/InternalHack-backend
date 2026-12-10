@@ -205,14 +205,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "avatar_url": string | null,"created_at": string,"email": string,"full_name": string,"gender": string,"gender_pref": string,"id": string,"phone": string | null,"upi_id": string | null
+                    "avatar_url": string | null,"created_at": string,"email": string,"full_name": string,"gender": string,"gender_pref": string,"hide_profile": boolean,"id": string,"phone": string | null,"push_delays": boolean,"push_trips": boolean,"upi_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "avatar_url"?: string | null,"created_at"?: string,"email": string,"full_name"?: string,"gender"?: string,"gender_pref"?: string,"id": string,"phone"?: string | null,"upi_id"?: string | null
+                    "avatar_url"?: string | null,"created_at"?: string,"email": string,"full_name"?: string,"gender"?: string,"gender_pref"?: string,"hide_profile"?: boolean,"id": string,"phone"?: string | null,"push_delays"?: boolean,"push_trips"?: boolean,"upi_id"?: string | null
                   }
                   Update: {
-                    "avatar_url"?: string | null,"created_at"?: string,"email"?: string,"full_name"?: string,"gender"?: string,"gender_pref"?: string,"id"?: string,"phone"?: string | null,"upi_id"?: string | null
+                    "avatar_url"?: string | null,"created_at"?: string,"email"?: string,"full_name"?: string,"gender"?: string,"gender_pref"?: string,"hide_profile"?: boolean,"id"?: string,"phone"?: string | null,"push_delays"?: boolean,"push_trips"?: boolean,"upi_id"?: string | null
                   }
                   Relationships: [
                     
@@ -424,16 +424,10 @@ isOneToOne: false
           Views: {
             "public_profiles": {
                   Row: {
-                    "avatar_url": string | null,"full_name": string,"gender": string,"id": string
+                    "avatar_url": string | null,"full_name": string | null,"gender": string,"id": string
                   }
                   ComputedFields: never
-                  Insert: {
-                           "avatar_url"?: string | null,"full_name"?: string | null,"gender"?: string | null,"id"?: string | null
-                         }
-                        Update: {
-                           "avatar_url"?: string | null,"full_name"?: string | null,"gender"?: string | null,"id"?: string | null
-                         }
-                        Relationships: [
+                  Relationships: [
                     
                   ]
                 }
@@ -483,6 +477,11 @@ isOneToOne: false
 "trip_day_counts":
 { Args: { "p_days"?: number,"p_route_key"?: string }; Returns: {
               "day": string,"is_peak": boolean,"riders": number,"route_riders": number,"route_trips": number,"trips": number
+            }[]
+                           },
+"trip_riders":
+{ Args: { "p_trip_ids": (string)[] }; Returns: {
+              "first_name": string,"gender": string,"role": string,"seats": number,"trip_id": string
             }[]
                            },
 "unregister_push_token":

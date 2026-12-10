@@ -26,6 +26,7 @@ class MemberTimes:
     delay_min: int
     window_start: datetime
     window_end: datetime
+    is_host: bool = False
 
 
 @dataclass
@@ -33,7 +34,6 @@ class Schedule:
     feasible: bool
     time: datetime | None  # leave_at (to_hub) or pickup_at (from_hub)
     infeasible_members: list[str] = field(default_factory=list)
-    detail: dict = field(default_factory=dict)
 
 
 def _m(minutes: int) -> timedelta:
@@ -56,16 +56,61 @@ def ready_time(m: MemberTimes, b: Buffers) -> datetime:
     return m.scheduled_time + _m(m.delay_min) + _m(exit_)
 
 
+def _no_ticket(m: MemberTimes) -> bool:
+    return m.travel_type == "none" or m.scheduled_time is None
+
+
+def _mid(m: MemberTimes) -> datetime:
+    return m.window_start + (m.window_end - m.window_start) / 2
+
+
+def _in_window(m: MemberTimes, t: datetime) -> bool:
+    return m.window_start <= t <= m.window_end
+
+
+def _latest_leave(m: MemberTimes, duration_s: int, b: Buffers) -> datetime:
+    """to_hub: without a ticket there is nothing to arrive for, so only the window limits the departure."""
+    return m.window_end if _no_ticket(m) else deadline(m, b) - timedelta(seconds=duration_s) - _m(b.slack_min)
+
+
+def preferred_time(direction: str, m: MemberTimes, duration_s: int, b: Buffers) -> datetime:
+    """When this member alone would want the cab to leave (to_hub) or pick up (from_hub)."""
+    if _no_ticket(m):
+        return _mid(m)
+    return _latest_leave(m, duration_s, b) if direction == "to_hub" else ready_time(m, b)
+
+
+def fits(direction: str, m: MemberTimes, t: datetime, duration_s: int, b: Buffers) -> bool:
+    if direction == "to_hub":
+        return _in_window(m, t) and (_no_ticket(m) or t + timedelta(seconds=duration_s) <= deadline(m, b))
+    return ready_time(m, b) <= t and not _from_hub_bad([m], t, b)
+
+
+def _host_time(members: list[MemberTimes]) -> datetime:
+    """Nobody has a ticket: the middle of the host's window, the time the host asked for."""
+    return _mid(next((m for m in members if m.is_host), members[0]))
+
+
 def _to_hub_time(members: list[MemberTimes], duration_s: int, b: Buffers) -> datetime:
-    return min(deadline(m, b) for m in members) - timedelta(seconds=duration_s) - _m(b.slack_min)
+    if all(_no_ticket(m) for m in members):
+        return _host_time(members)
+    return min(_latest_leave(m, duration_s, b) for m in members)
+
+
+def _from_hub_time(members: list[MemberTimes], b: Buffers) -> datetime:
+    return _host_time(members) if all(_no_ticket(m) for m in members) else max(ready_time(m, b) for m in members)
 
 
 def _to_hub_bad(members: list[MemberTimes], leave_at: datetime) -> list[str]:
-    return [m.member_id for m in members if not (m.window_start <= leave_at <= m.window_end)]
+    return [m.member_id for m in members if not _in_window(m, leave_at)]
 
 
 def _from_hub_bad(members: list[MemberTimes], pickup: datetime, b: Buffers) -> list[str]:
-    return [m.member_id for m in members if pickup - ready_time(m, b) > _m(b.max_wait_min) or pickup > m.window_end]
+    return [
+        m.member_id
+        for m in members
+        if pickup > m.window_end or (pickup < m.window_start if _no_ticket(m) else pickup - ready_time(m, b) > _m(b.max_wait_min))
+    ]
 
 
 def to_hub_schedule(members: list[MemberTimes], duration_s: int, b: Buffers) -> Schedule:
@@ -74,11 +119,12 @@ def to_hub_schedule(members: list[MemberTimes], duration_s: int, b: Buffers) -> 
     removed: list[str] = []
     while active:
         leave_at = _to_hub_time(active, duration_s, b)
-        if not _to_hub_bad(active, leave_at):
-            return Schedule(not removed, leave_at, removed, {"arrive_by": min(deadline(m, b) for m in active)})
+        bad = _to_hub_bad(active, leave_at)
+        if not bad or all(_no_ticket(m) for m in active):
+            return Schedule(not removed and not bad, leave_at, removed + bad)
         if len(active) == 1:
             break
-        culprit = min(active, key=lambda m: (deadline(m, b), m.member_id))
+        culprit = min(active, key=lambda m: (_latest_leave(m, duration_s, b), m.member_id))
         removed.append(culprit.member_id)
         active.remove(culprit)
     leave_at = _to_hub_time(members, duration_s, b) if members else None
@@ -90,15 +136,16 @@ def from_hub_schedule(members: list[MemberTimes], b: Buffers) -> Schedule:
     active = list(members)
     removed: list[str] = []
     while active:
-        pickup = max(ready_time(m, b) for m in active)
-        if not _from_hub_bad(active, pickup, b):
-            return Schedule(not removed, pickup, removed)
+        pickup = _from_hub_time(active, b)
+        bad = _from_hub_bad(active, pickup, b)
+        if not bad or all(_no_ticket(m) for m in active):
+            return Schedule(not removed and not bad, pickup, removed + bad)
         if len(active) == 1:
             break
         culprit = max(active, key=lambda m: (ready_time(m, b), m.member_id))
         removed.append(culprit.member_id)
         active.remove(culprit)
-    pickup = max(ready_time(m, b) for m in members) if members else None
+    pickup = _from_hub_time(members, b) if members else None
     return Schedule(False, pickup, removed + [m.member_id for m in active])
 
 

@@ -129,7 +129,7 @@ ROUTES = [
     ),
     ("VIT->BLR", "to_hub", "VIT", "BLR", "flight", [("6E433", time(12, 10)), ("6E2208", time(19, 45))], 210000, 14400, 4),
 ]
-CAPACITY = {"hatchback": (4, 2), "sedan": (4, 3), "suv": (6, 4), "innova": (7, 5)}
+CAPACITY = {"auto": (3, 2), "hatchback": (4, 2), "sedan": (4, 3), "suv": (6, 4), "innova": (7, 5)}
 
 # Demo values, not quoted tariffs; replace with verified operator rates before relying on them.
 TARIFFS = [
@@ -141,6 +141,8 @@ TARIFFS = [
     ("red_taxi", "innova", "MAA->VIT", None, None, 4600, 140),
     ("makemytrip", "sedan", "VIT->BLR", None, None, 4300, 215),
     ("makemytrip", "suv", "VIT->BLR", None, None, 5600, 215),
+    ("other", "auto", "VIT->KPD", None, None, 150, None),
+    ("other", "auto", "KPD->VIT", None, None, 150, None),
     ("maya", "hatchback", "VIT->KPD", 120, 18, None, None),
     ("maya", "hatchback", "KPD->VIT", 120, 18, None, None),
     ("red_taxi", "sedan", "VIT->KPD", 150, 20, None, None),

@@ -22,7 +22,7 @@ class TripExtract(BaseModel):
     travel_no: str | None = Field(None, description="Train number (5 digits) or flight number like 6E 5123")
     seats: int | None = None
     bags: int | None = None
-    vehicle: Literal["hatchback", "sedan", "suv", "innova"] | None = None
+    vehicle: Literal["auto", "hatchback", "sedan", "suv", "innova"] | None = None
     gender_pref: Literal["any", "same"] | None = Field(None, description="'same' only if they ask for same-gender riders")
 
 

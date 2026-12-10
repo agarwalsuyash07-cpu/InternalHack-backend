@@ -22,7 +22,7 @@ class EstimateIn(BaseModel):
     destination: Loc
     date: date
     time: AwareDatetime = Field(description="to_hub: train/flight departure; from_hub: arrival")
-    vehicle: Literal["hatchback", "sedan", "suv", "innova"] = "sedan"
+    vehicle: Literal["auto", "hatchback", "sedan", "suv", "innova"] = "sedan"
     people: int = Field(1, ge=1, le=7)
     direction: Literal["to_hub", "from_hub"]
 
@@ -31,6 +31,7 @@ class EstimateOut(BaseModel):
     distance_m: int
     duration_s: int
     approximate: bool
+    polyline: str | None = Field(description="route line, Google encoded (precision 5); null when approximate")
     leave_at: datetime
     fare_low: int
     fare_high: int
@@ -59,6 +60,7 @@ async def estimate(body: EstimateIn, user: User = Depends(rate_limited("estimate
         distance_m=route.distance_m,
         duration_s=route.duration_s,
         approximate=route.approximate,
+        polyline=route.polyline,
         leave_at=leave_at,
         fare_low=fr.low,
         fare_high=fr.high,

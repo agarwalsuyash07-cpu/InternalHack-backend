@@ -6,6 +6,7 @@ import pytest
 from app import ratelimit
 from app.api import search
 from app.auth import User, current_user
+from app.clients.routes_api import RouteResult
 from app.main import app
 from tests.scenarios.conftest import DAY, MAS, VIT, ist
 
@@ -73,3 +74,56 @@ async def test_watch_endpoint_validation(api):
     assert past.status_code == 422
     codes = [(await api.post("/watches", json=watch_body())).status_code for _ in range(11)]
     assert codes[:10] == [200] * 10 and codes[10] == 409
+
+
+async def test_hidden_host_is_not_named_in_search_or_merge_alerts(env, api):
+    h1, h2 = await env.user(), await env.user()
+    await env.pool.execute("update public.profiles set hide_profile = true, avatar_url = 'http://pic' where id = $1", h1)
+    t1 = await env.from_hub_trip(h1, ist(18), ist(19), auto=False)
+    await env.from_hub_trip(h2, ist(18), ist(19))
+    await env.runner.drain()
+    sugg = await env.alerts("merge_suggested")
+    assert "VIT student" in sugg[h2][0] and "Test" in sugg[h1][0]
+    r = await api.post("/search", json=watch_body())
+    hosts = {t["trip_id"]: t["host"] for t in r.json()["results"]}
+    assert (hosts[str(t1)]["full_name"], hosts[str(t1)]["avatar_url"]) == ("VIT student", None)
+    assert "Test User" in {h["full_name"] for h in hosts.values()}
+
+
+async def test_estimate_prices_an_auto(env, api, monkeypatch):
+    from app.api import estimate
+
+    monkeypatch.setattr(estimate, "get_pool", lambda: env.pool)
+    body = watch_body(origin={"lat": VIT[0], "lng": VIT[1]}, destination={"lat": 12.9714, "lng": 79.1376})
+    r = await api.post("/estimate", json=body | {"vehicle": "auto", "people": 3, "direction": "to_hub"})
+    assert r.status_code == 200, r.text
+    assert 0 < r.json()["per_head_low"] <= r.json()["per_head_high"] <= 100
+
+
+async def test_estimate_returns_the_route_line_for_the_map(env, api, monkeypatch):
+    from app.api import estimate
+
+    async def route(*_args):
+        return RouteResult(5000, 600, "_p~iF~ps|U", False)
+
+    monkeypatch.setattr(estimate, "get_pool", lambda: env.pool)
+    monkeypatch.setattr(estimate, "estimate_route", route)
+    r = await api.post("/estimate", json=watch_body() | {"direction": "to_hub"})
+    assert r.json()["polyline"] == "_p~iF~ps|U"
+
+
+async def test_notification_switches_stop_the_push_but_keep_the_alert(env):
+    host, rider = await env.user(), await env.user()
+    trip = await env.from_hub_trip(host, auto=False)
+    await env.rpc(host, "update public.profiles set push_trips = false where id = $1", host)
+    await env.rpc(rider, "update public.profiles set push_delays = false where id = $1", rider)
+    mid = await env.rpc(rider, "select public.request_join($1, 1, 0)", trip)
+    await env.runner.drain()
+    assert host in await env.alerts("join_request") and env.pushed("join_request") == []
+    await env.rpc(host, "select public.respond_join($1, true)", mid)  # the rider only switched off delays and money
+    await env.runner.drain()
+    assert len(env.pushed("approved")) == 1
+    await env.pool.execute("update public.trips set status = 'awaiting_settlement' where id = $1", trip)
+    await env.rpc(host, "select public.submit_settlement($1, 1000, 'ola')", trip)
+    await env.runner.drain()
+    assert rider in await env.alerts("settle_up") and env.pushed("settle_up") == []
