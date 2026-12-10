@@ -102,11 +102,13 @@ load_state ─┬─ trip gone / inactive / replayed job ───────�
   checkpointed to `trip_state` (optimistic `version` check) and an `agent_events` row records a human summary such as
   `pickup 10:35 → 11:15`.
 - **Schedule maths** (`services/scheduler_math.py`, buffers in `app_config.buffers`):
-  - `to_hub`: each member's deadline at the hub = scheduled + delay − 120 min (flight) / 30 min (train); members
-    without travel use their window end. Leave time = earliest deadline − drive time − 15 min slack. A member whose
-    window doesn't contain the leave time doesn't fit.
+  - `to_hub`: each member's deadline at the hub = scheduled + delay − 120 min (flight) / 30 min (train). Leave
+    time = earliest deadline − drive time − 15 min slack, and never after the window end of a member without travel. A
+    member whose window doesn't contain the leave time doesn't fit.
   - `from_hub`: each member is ready at scheduled + delay + 30 min (flight) / 15 min (train); members without travel
-    are ready at their window start. Pickup = latest ready time. Nobody may wait over 60 min or past their window end.
+    are ready at their window start. Pickup = latest ready time, inside every window. Members with travel may wait at most
+    60 min.
+  - If nobody on the trip has a ticket, both directions use the middle of the host's window.
   - Members who don't fit are dropped one at a time (the one pulling the time furthest) until the rest fit.
   - **The trip follows its host**: if the host is the one who doesn't fit, the time is set for the host and the others
     are checked against that.

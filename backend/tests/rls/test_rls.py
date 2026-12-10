@@ -176,3 +176,53 @@ async def test_merge_proposals_hosts_only(conn):
     async with expect_error(conn, "permission denied"):
         await conn.execute("update public.merge_proposals set keep_ok = true where drop_trip_id = $1", t2)
     assert t1
+
+
+async def riders(conn, uid, trip) -> list[dict]:
+    await act_as(conn, uid)
+    rows = [dict(r) for r in await conn.fetch("select * from public.trip_riders($1::uuid[])", [trip])]
+    await act_as(conn, None)
+    return rows
+
+
+async def test_trip_riders_shows_first_names_of_approved_riders_only(conn, world):
+    rows = await riders(conn, world["c"], world["trip"])
+    assert [(r["first_name"], r["gender"], r["role"], r["seats"]) for r in rows] == [
+        ("Host", "male", "host", 1),
+        ("Member", "male", "member", 1),
+    ]
+    assert set(rows[0]) == {"trip_id", "first_name", "gender", "role", "seats"}
+    # Once the trip is over, only the people on it can look.
+    await conn.execute("update public.trips set status = 'settled' where id = $1", world["trip"])
+    assert await riders(conn, world["c"], world["trip"]) == []
+    assert len(await riders(conn, world["b"], world["trip"])) == 2
+
+
+async def test_hide_profile_masks_name_and_photo_from_strangers(conn, world):
+    await conn.execute("update public.profiles set avatar_url = 'http://pic' where id = $1", world["a"])
+    await act_as(conn, world["a"])
+    await conn.execute("update public.profiles set hide_profile = true where id = $1", world["a"])
+
+    async def profile(uid, of):
+        await act_as(conn, uid)
+        return tuple(await conn.fetchrow("select full_name, avatar_url from public.public_profiles where id = $1", of))
+
+    assert await profile(world["c"], world["a"]) == ("VIT student", None)
+    assert (await riders(conn, world["c"], world["trip"]))[0]["first_name"] == "VIT student"
+    # Themselves, a co-rider and someone with a request on their trip still see who it is.
+    for uid in (world["a"], world["b"], world["d"]):
+        assert await profile(uid, world["a"]) == ("Host A", "http://pic")
+    assert (await riders(conn, world["b"], world["trip"]))[0]["first_name"] == "Host"
+
+
+async def test_hide_profile_between_requesters_and_after_decline(conn, world):
+    """A pending requester is known to the host only; a declined one loses sight of a hidden host."""
+    await conn.execute("update public.profiles set hide_profile = true where id = any($1::uuid[])", [world["a"], world["d"]])
+    seen = "select full_name from public.public_profiles where id = $1"
+    await act_as(conn, world["b"])
+    assert await conn.fetchval(seen, world["d"]) == "VIT student"
+    await act_as(conn, world["a"])
+    assert await conn.fetchval(seen, world["d"]) == "Pending D"
+    await conn.execute("select public.respond_join($1, false)", world["md"])
+    await act_as(conn, world["d"])
+    assert await conn.fetchval(seen, world["a"]) == "VIT student"

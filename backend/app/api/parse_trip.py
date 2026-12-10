@@ -38,7 +38,7 @@ class Draft(BaseModel):
     scheduled_time: datetime | None = None
     seats: int | None = None
     bags: int | None = None
-    vehicle: Literal["hatchback", "sedan", "suv", "innova"] | None = None
+    vehicle: Literal["auto", "hatchback", "sedan", "suv", "innova"] | None = None
     gender_pref: Literal["any", "same"] | None = None
 
 

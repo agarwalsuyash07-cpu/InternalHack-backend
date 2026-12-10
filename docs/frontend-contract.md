@@ -32,8 +32,8 @@ Client config: `SUPABASE_URL=https://reapdbdeyqavdupeqptv.supabase.co`, key = th
 
 | Table / view | What you get |
 |---|---|
-| `profiles` | **Your own row only.** You may update `full_name, avatar_url, gender, phone, upi_id, gender_pref`. |
-| `public_profiles` (view) | `id, full_name, gender, avatar_url` for any user (names and avatars on trip cards). |
+| `profiles` | **Your own row only.** You may update `full_name, avatar_url, gender, phone, upi_id, gender_pref, hide_profile, push_trips, push_delays`. `push_delays` = pushes about delays, changed times and money; `push_trips` = all other pushes. Switching one off only stops the push: the alert row is still written. |
+| `public_profiles` (view) | `id, full_name, gender, avatar_url` for any user (names and avatars on trip cards). With `hide_profile` on, strangers get `"VIT student"` and no avatar; people on the same trip, or with a request between them and the host, still see the real ones. `/search` hosts and `trip_riders` follow the same rule. |
 | `places` | All known places: `id, label, kind, lat, lng, cluster_key, radius_m`. |
 | `trips` | Trips with status `open/full/confirmed`, plus every trip you belong to. The host may update `pickup_point, auto_approve`. |
 | `trip_members` | Your own rows. The host sees all rows of their trip, pending requests included. Approved members see non-pending rows of their trips. |
@@ -67,7 +67,7 @@ Errors come back as `error.message = "CODE: human message"` and `error.hint = "C
 
 | RPC | Params | Returns | Error codes |
 |---|---|---|---|
-| `create_trip` | `payload` jsonb (below) | trip `uuid` | `BAD_DIRECTION, BAD_WINDOW, WINDOW_PAST, BAD_VEHICLE, OVER_CAPACITY, BAD_GENDER_PREF, GENDER_REQUIRED, TRAVEL_DETAILS_REQUIRED, BAD_TRAVEL_TYPE, BAD_PLACE, BAD_LOCATION, UNKNOWN_AREA, SAME_AREA` |
+| `create_trip` | `payload` jsonb (below) | trip `uuid` | `BAD_DIRECTION, BAD_WINDOW, WINDOW_PAST, BAD_VEHICLE, OVER_CAPACITY, BAD_GENDER_PREF, GENDER_REQUIRED, TRAVEL_DETAILS_REQUIRED, BAD_TRAVEL_TYPE, BAD_PLACE, BAD_LOCATION, UNKNOWN_AREA, SAME_AREA, AUTO_ROUTE` (autos: VIT ↔ Katpadi only) |
 | `request_join` | `p_trip_id, p_seats=1, p_bags=0, p_travel_type='none', p_travel_no, p_travel_date, p_scheduled_time, p_window_start, p_window_end` | member `uuid` | `TRIP_NOT_FOUND, TRIP_NOT_OPEN, ALREADY_MEMBER, BAD_REQUEST, TRIP_FULL, NO_LUGGAGE_SPACE, GENDER_MISMATCH, WINDOW_MISMATCH, TRAVEL_DETAILS_REQUIRED` |
 | `respond_join` | `p_member_id, p_approve bool` | void | `MEMBER_NOT_FOUND, NOT_HOST, NOT_PENDING, TRIP_NOT_OPEN, TRIP_FULL, NO_LUGGAGE_SPACE, GENDER_MISMATCH` |
 | `leave_trip` | `p_trip_id, p_new_host_id=null` (host only: the rider who takes over; default is the earliest-joined rider) | void | `TRIP_NOT_FOUND, NOT_MEMBER, NOT_HOST, BAD_NEW_HOST, TRIP_LOCKED` |
@@ -79,6 +79,7 @@ Errors come back as `error.message = "CODE: human message"` and `error.hint = "C
 | `register_push_token` | `p_token` (`ExponentPushToken[...]`) | void | `BAD_TOKEN` |
 | `unregister_push_token` | `p_token` | void | (none; only removes your own token) |
 | `get_member_contacts` | `p_trip_id` | rows | (none; empty if not allowed) |
+| `trip_riders` | `p_trip_ids uuid[]` | rows `{trip_id, first_name, gender, role, seats}` of approved riders, host first. Works before joining, for trips you can see | (none) |
 | `respond_merge` | `p_proposal_id, p_accept bool` (either host) | `pending` (waiting for the other host), `merged`, `declined` or `invalid` (the trips changed and no longer fit) | `PROPOSAL_NOT_FOUND, NOT_HOST, PROPOSAL_CLOSED` |
 | `trip_day_counts` | `p_route_key=null` (e.g. `'VIT->MAA'`), `p_days=14` (1–31) | rows `{day, trips, riders, route_trips, route_riders, is_peak}` from today (IST) | (none) |
 
@@ -92,7 +93,7 @@ Any RPC can also return `UNAUTHENTICATED`.
   "direction": "to_hub" | "from_hub",   // to_hub = going to catch a train/flight
   "window_start": "2026-12-10T03:00:00Z",
   "window_end":   "2026-12-10T05:00:00Z",
-  "vehicle": "hatchback" | "sedan" | "suv" | "innova",
+  "vehicle": "auto" | "hatchback" | "sedan" | "suv" | "innova",
   "seats_total": 4, "bags_total": 3,    // optional; default = vehicle capacity
   "seats": 1, "bags": 1,                // the host's own load
   "gender_pref": "any" | "same",
@@ -104,6 +105,11 @@ Any RPC can also return `UNAUTHENTICATED`.
 ```
 `scheduled_time` is the departure for `to_hub` and the arrival for `from_hub`. For trains, `travel_date` is the date the
 train starts from its source station.
+
+**No ticket** (`travel_type: "none"`): that rider has no arrival deadline, only their window. If nobody on the trip has a
+ticket, `leave_at` is the middle of the host's window. Otherwise the tickets decide, and the cab never leaves after the
+end of a no-ticket rider's window. `/estimate` always reads `time` as the
+train/flight time, so ignore its `leave_at` for a rider without a ticket.
 
 **Merging trips.** When a new trip is hosted, the backend looks for one open trip on the same route and direction whose
 time is within `app_config.merge_buffer_min` (30 min) and whose riders fit in one cab. Both hosts get a `merge_suggested`
@@ -162,6 +168,7 @@ The full schema is the worker's OpenAPI at `GET /openapi.json` (Swagger UI at `/
   "vehicle": "sedan", "people": 3, "direction": "to_hub" }
 // response
 { "distance_m": 135000, "duration_s": 9900, "approximate": false, "leave_at": "...",
+  "polyline": "_p~iF~ps|U..." | null,   // the road, Google encoded (precision 5); null when approximate
   "fare_low": 2800, "fare_high": 3300, "per_head_low": 940, "per_head_high": 1100,
   "fare_basis": "paid_fares" | "tariff" | "distance", "fare_n": 14 }
 ```

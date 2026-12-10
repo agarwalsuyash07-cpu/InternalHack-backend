@@ -12,6 +12,7 @@ from app.templates.messages import render
 
 log = logging.getLogger("notifier")
 NAME_KEYS = ("requester_id", "left_user_id", "payer_id", "other_host_id")
+DELAY_TYPES = ("delay", "schedule_change", "regroup", "settle_up", "payment")  # profiles.push_delays; the rest: push_trips
 
 INSERT_ALERTS = """
 insert into public.alerts (user_id, trip_id, type, title, body, dedupe_key)
@@ -28,10 +29,12 @@ async def _enrich(conn: asyncpg.Connection, trip_id, params: dict) -> dict:
     if trip_id and "route" not in p:
         rk = await conn.fetchval("select route_key from public.trips where id = $1", trip_id)
         p["route"] = (rk or "").replace("->", " → ")
-    uid = next((p[k] for k in NAME_KEYS if p.get(k)), None)
-    if uid and "name" not in p:
-        full = await conn.fetchval("select full_name from public.profiles where id = $1::uuid", uid)
-        p["name"] = (full or "Someone").split(" ")[0]
+    key = next((k for k in NAME_KEYS if p.get(k)), None)
+    if key and "name" not in p:
+        r = await conn.fetchrow("select full_name, hide_profile from public.profiles where id = $1::uuid", p[key])
+        # A merge partner is still a stranger; the other keys are people on the reader's own trip.
+        hidden = r and r["hide_profile"] and key == "other_host_id"
+        p["name"] = "VIT student" if hidden else ((r and r["full_name"]) or "Someone").split(" ")[0]
     return p
 
 
@@ -63,7 +66,10 @@ async def handle_notify(pool: asyncpg.Pool, job: dict) -> None:
             return  # every user already has this alert: re-run, no second push
         alert_of = {r["user_id"]: r["id"] for r in new}
         tokens = await conn.fetch(
-            "select user_id, expo_token from public.push_tokens where user_id = any($1::uuid[])", list(alert_of)
+            "select t.user_id, t.expo_token from public.push_tokens t join public.profiles p on p.id = t.user_id "
+            "where t.user_id = any($1::uuid[]) and case when $2 then p.push_delays else p.push_trips end",
+            list(alert_of),
+            type_ in DELAY_TYPES,
         )
     msgs = [
         {"to": t["expo_token"], "title": title, "body": body, "sound": "default",

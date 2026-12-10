@@ -1,7 +1,6 @@
 """Agent steps. Each mutates TripState and returns a one-line human summary; only apply_changes/notify write."""
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
 from uuid import UUID
 
 import asyncpg
@@ -12,7 +11,7 @@ from app.clients.routes_api import RoutesClient
 from app.services import matcher
 from app.services.estimator import estimate_route
 from app.services.fares import fare_for, per_head
-from app.services.scheduler_math import Buffers, MemberTimes, _from_hub_bad, deadline, ready_time, schedule
+from app.services.scheduler_math import Buffers, MemberTimes, fits, preferred_time, schedule
 from app.templates.messages import ist_hhmm
 
 ACTIVE = ("open", "full", "confirmed")
@@ -52,13 +51,7 @@ on conflict (trip_id, user_id) do update set role = 'member', status = excluded.
 
 
 def _times(m: Member) -> MemberTimes:
-    return MemberTimes(m.id, m.travel_type, m.scheduled_time, m.delay_min, m.window_start, m.window_end)
-
-
-def _fits(direction: str, mt: MemberTimes, t: datetime, duration_s: int, b: Buffers) -> bool:
-    if direction == "to_hub":
-        return mt.window_start <= t <= mt.window_end and t + timedelta(seconds=duration_s) <= deadline(mt, b)
-    return ready_time(mt, b) <= t and not _from_hub_bad([mt], t, b)
+    return MemberTimes(m.id, m.travel_type, m.scheduled_time, m.delay_min, m.window_start, m.window_end, m.role == "host")
 
 
 def member_reason(m: Member) -> str:
@@ -133,7 +126,7 @@ async def recompute_schedule(ctx: Ctx, s: TripState) -> str:
     if host and (host.id in bad or host.id in cancelled):
         # The trip follows its host: pin the host's own time, drop whoever can't make that.
         time = schedule(direction, [_times(host)], dur, ctx.b).time
-        bad = [m.id for m in usable if m.id != host.id and not _fits(direction, _times(m), time, dur, ctx.b)]
+        bad = [m.id for m in usable if m.id != host.id and not fits(direction, _times(m), time, dur, ctx.b)]
     s.proposed_schedule = time or s.current_schedule
     s.infeasible_members = bad + [c for c in cancelled if not host or c != host.id]
     return f"{_kind(s)} {ist_hhmm(s.current_schedule) or 'unset'} → {ist_hhmm(s.proposed_schedule)}"
@@ -159,12 +152,7 @@ async def rematch_members(ctx: Ctx, s: TripState) -> str:
         m = s.member(mid)
         if host and mid == host.id:
             continue
-        mt = _times(m)
-        want = (
-            ready_time(mt, ctx.b)
-            if t["direction"] == "from_hub"
-            else deadline(mt, ctx.b) - timedelta(seconds=s.duration_s or 0, minutes=ctx.b.slack_min)
-        )
+        want = preferred_time(t["direction"], _times(m), s.duration_s or 0, ctx.b)
         q = matcher.SearchQuery(t["origin_lat"], t["origin_lng"], oc, dc, t["date"], want, 60, m.seats, m.bags,
                                 matcher.Person(m.gender, m.gender_pref))  # fmt: skip
         cands = []

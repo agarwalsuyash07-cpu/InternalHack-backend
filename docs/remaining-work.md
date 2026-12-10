@@ -8,10 +8,15 @@ State on 2026-12-09: the backend for milestones 1–5 is built, tested (123 pass
 (138 passed, 1 skipped) and live on prod (migration `20261210000001_merge_watch_transfer_counts.sql` applied, worker
 redeployed). First real check: two students hosting the same route within 30 min should both get a merge alert.
 
-**App status:** this repo is backend only. The team builds the Expo app separately against
-[frontend-contract.md](frontend-contract.md). A personal Expo test harness used to exercise the backend was removed on
-2026-12-09, together with its CORS rule (the worker sends no CORS headers again) and its `http://localhost:8081`
-redirect URLs on prod Supabase. A web build of the app would need CORS added back for its origin.
+2026-12-10, later: no-ticket time rule, `trip_riders`, `hide_profile` and autos are built and tested locally (migration
+`20261210000002_app_support.sql`; 151 passed, 1 skipped) and **live on prod** (migration applied, worker redeployed,
+`/health/deep` OK). Five no-ticket riders on prod are still `needs_regroup`, probably from the old time rule; the new rule
+doesn't move them back.
+
+**App status:** the Expo app now lives in [frontend/](../frontend/README.md). Google sign-in works
+in Expo Go against prod. Every Figma screen is built. Trip Details + Join, Host a trip, My Trips + Review, Alerts
+and Settle Up were tested with two users in a browser on the local stack, not yet on real phones or prod. The worker sends no CORS headers, so a web build of
+the app would need them added for its origin.
 
 ## Acceptance checks still open
 
@@ -35,6 +40,8 @@ redirect URLs on prod Supabase. A web build of the app would need CORS added bac
 
 ## Before real students use it
 
+- [x] **Retire the exposed `service_role` key** (it was printed in a local terminal session on 2026-12-10): done
+      2026-12-11. The legacy API keys are disabled and the old HS256 signing key is revoked.
 - [ ] **Remove the demo data on prod** after judging: 40 fake users, 30 fake trips, 60 fake fares and 25 demo travel rows
       (which override real train status). SQL in [operations.md](operations.md#removing-the-demo-data-before-real-use).
       Don't run `/demo/reset` on prod afterwards.
@@ -44,9 +51,10 @@ redirect URLs on prod Supabase. A web build of the app would need CORS added bac
       `exps://*.on.expo.app` and `exps://*.on.expo.app/**`. Remove the `exps://` entries before launch, and add the
       production build's scheme if it differs.
 - [ ] **Decide on `LLM_REWRITE`** (AI-reworded alerts): off now; on adds ~4 s per alert and uses free Gemini quota.
-- [ ] **Bug: to_hub members with no train or flight** go to `needs_regroup` on approval. `deadline()` uses
-      `window_end` as their arrive-by time, but `leave_at` must also sit inside the window
-      (`backend/app/services/scheduler_math.py`). Decide the intended rule, then fix.
+- [x] **Members with no train or flight** no longer go to `needs_regroup` on approval: their window is when the cab
+      leaves, not an arrive-by time (2026-12-10).
+- [ ] **Auto fare** on VIT ↔ Katpadi is a guess (₹150 in `tariffs`). Replace it with a real rate; paid fares take over
+      after 5 settled auto trips.
 - [ ] **Confirm product rules** the demo exposed: the trip follows its host when the host is late; regrouped members
       get a pending request (not a seat) on the other trip.
 
@@ -78,12 +86,11 @@ redirect URLs on prod Supabase. A web build of the app would need CORS added bac
 The app team's screen list asks for things the backend doesn't support yet. Until they're built, the app should hide
 them or work around them as noted.
 
-- [ ] **Delete account** (Settings): there's no RPC or endpoint. It needs a `delete_account` RPC or worker endpoint
+- [ ] **Delete account** (in Figma, left out of the app on 2026-12-11): there's no RPC or endpoint. It needs a `delete_account` RPC or worker endpoint
       that leaves or cancels the user's trips, removes their push tokens, deletes or anonymises the profile and
       deletes the auth user. Decide first what happens to trips they host and to unpaid settlements.
-- [ ] **Notification toggles** (Settings): nothing stores them. Today push is on when a token is registered and off
-      after `unregister_push_token`. Per-type toggles need a column (e.g. `profiles.notify_prefs jsonb`) that the
-      notifier checks before it sends a push. In-app alerts would still be written.
+- [x] **Notification switches** (Settings): live on prod since 2026-12-11 (`profiles.push_trips` and `push_delays`). They
+      have no visible effect until the app registers for push.
 - [ ] **"searching" and "matched" status chips** (My Trips): these statuses don't exist. Map them in the app (open trip
       → searching, approved member → matched; regrouped = `needs_regroup`, settle up = `awaiting_settlement`) or
       agree on new names.
@@ -93,10 +100,9 @@ them or work around them as noted.
       time, not headcount). The app divides it by the seats taken, which can round differently from `/search`'s
       `per_head_*`. Expose per-head on the trip (a view or RPC) if the two must match exactly.
 
-## Outside the backend
+## App and demo
 
-- [ ] **The Expo app**: Google sign-in, search, create trip (with `/parse-trip` prefill), requests, trip view with the
-      agent timeline, alerts, settle-up with UPI links (`upi://pay?pa=<host upi>&am=<amount>&cu=INR`), Realtime
-      subscriptions, push token registration. Everything it needs is in [frontend-contract.md](frontend-contract.md) and
-      `types/database.ts`.
+- [ ] **The Expo app** ([frontend/](../frontend/README.md)): check the newest screens on both phones (see "App status"). Left out of the
+      first version because Figma doesn't have them: `/parse-trip` text entry, day counts, push registration (Expo Go
+      on Android can't receive push; alerts arrive through Realtime).
 - [ ] **Rehearse the demo** with the app open: [demo.md](demo.md).

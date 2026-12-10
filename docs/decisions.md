@@ -20,6 +20,11 @@
 | One agent run per trip, in one transaction, idempotent per job | Concurrent triggers on the same trip can't interleave; a replayed job sends nothing twice. |
 | The trip follows its host | The host owns the booking. If the host is late, the others are regrouped rather than the trip disowning its host. |
 | A regrouped member gets a request on another trip, not a seat | The other host keeps control unless they chose auto-approve. Nobody is removed silently; host and member are always told. |
+| Home map is `react-native-maps`: Apple Maps on iPhone, Google Maps on Android; the road comes from our worker (TomTom) | It's the map library Expo Go includes, so no API key is needed for the demo. Google Directions needs a billing account; `/estimate` already fetches the road and caches it. |
+| No ticket means "the time the cab leaves", not "arrive by" | That's what students mean when they pick a time without a train or flight. The old arrive-by reading put `leave_at` outside the rider's own window, so they were dropped on approval. With no tickets at all the host's chosen time (middle of their window) wins. |
+| `hide_profile` masks the name and the photo, and only from strangers | A photo identifies someone as well as a name does. Co-riders, and a host and their requesters, need to know who they're dealing with. |
+| `trip_riders` returns first name, gender, role and seats, nothing else | Enough to decide whether to join; user ids, trains, phones and UPI ids stay behind approval. |
+| Autos only on VIT ↔ Katpadi | No auto goes to Chennai or Bengaluru; `create_trip` refuses with `AUTO_ROUTE`. |
 | Fares from paid fares first, then tariffs, then distance | Real fares students paid are the best signal; every settle-up adds one. p25–p75 shows a range, not false precision. |
 | Settle-up remainder goes to the host | Splits stay whole rupees and members never pay more than an equal share. |
 | Times stored in UTC, shown in IST; money in whole rupees | One convention everywhere; no float money. |

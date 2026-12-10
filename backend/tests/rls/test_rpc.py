@@ -449,3 +449,29 @@ async def test_trip_day_counts(conn):
     assert after[day]["is_peak"] and not before[day]["is_peak"]
     other = await counts(conn, "VIT->BLR")
     assert other[day]["trips"] == after[day]["trips"]  # all-routes total ignores the route filter
+
+
+KPD = {"dest_lat": 12.9714, "dest_lng": 79.1376}
+
+
+async def test_auto_runs_only_between_vit_and_katpadi(conn):
+    a = await make_user(conn)
+    trip = await create_trip(conn, a, vehicle="auto", **KPD)
+    row = await conn.fetchrow("select seats_total, bags_total, vehicle from public.trips where id = $1", trip)
+    assert tuple(row) == (3, 2, "auto")
+    await act_as(conn, a)
+    async with expect_error(conn, "AUTO_ROUTE"):
+        await conn.fetchval("select public.create_trip($1::jsonb)", trip_payload(vehicle="auto"))
+
+
+async def test_auto_fare_can_be_settled(conn):
+    a, b = await make_user(conn), await make_user(conn)
+    trip = await create_trip(conn, a, vehicle="auto", auto_approve=True, **KPD)
+    await request_join(conn, b, trip)
+    await conn.execute("update public.trips set status = 'awaiting_settlement' where id = $1", trip)
+    await act_as(conn, a)
+    async with expect_error(conn, "BAD_VEHICLE"):
+        await conn.execute("select public.submit_settlement($1, 120, 'other', 'bus')", trip)
+    await conn.execute("select public.submit_settlement($1, 120, 'other')", trip)
+    await act_as(conn, None)
+    assert await conn.fetchval("select vehicle from public.fare_reports where trip_id = $1", trip) == "auto"
