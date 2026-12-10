@@ -1,0 +1,61 @@
+# TROVIO app
+
+The Expo app (SDK 58, expo-router, TypeScript) for iPhone and Android. It runs in Expo Go and talks to the live backend
+described in [../docs/frontend-contract.md](../docs/frontend-contract.md). Screens follow the Figma file "TROVIO".
+
+## Run it
+
+```bash
+cd frontend
+npm install
+cp .env.example .env        # then fill in the Supabase URL, the sb_publishable_ key and the worker URL
+npx expo start --tunnel     # phones on any network; scan the QR code with Expo Go (SDK 58)
+```
+
+Sign in with a `@vitstudent.ac.in` Google account.
+
+**Browser preview on the local backend** (no prod data touched): run `npx supabase start` in the repo root, then start Expo
+with the local URL and key in the environment; they win over `.env`:
+
+```bash
+EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:44321 EXPO_PUBLIC_SUPABASE_KEY=<ANON_KEY from `npx supabase status -o env`> \
+EXPO_PUBLIC_WORKER_URL=http://127.0.0.1:8000 npx expo start --port 8083
+```
+
+An installed build for Android (not Expo Go) needs a Google Maps key under `plugins.react-native-maps.androidGoogleMapsApiKey`.
+
+Worker calls (`/search`, `/estimate`, `/watches`) fail in a browser, because the worker sends no CORS headers.
+
+## Check
+
+```bash
+npx tsc --noEmit
+npm test                    # plain Node tests for the logic files
+npx expo-doctor
+```
+
+## Layout
+
+```
+src/app/          index (splash), login, complete-profile, auth (sign-in redirect), results, host and trip/[id] (placeholders)
+src/app/(tabs)/   the four tabs: home, trips (placeholder), alerts (placeholder), settings
+src/components/   Poster (scales the 390x844 artwork to any phone), Sheet (bottom sheet), TabBar, icons.ts (Figma icons)
+src/lib/          supabase client, Google sign-in, profile rules, journey (stops, direction, date and time labels),
+                  route (route line and map area), places, worker (signed-in calls to the worker),
+                  results (sorting and labels of the trip cards)
+src/theme.ts      colours and fonts from Figma
+assets/images/    artwork exported from Figma, resized
+```
+
+`types/database.ts` in the repo root is imported for types only; regenerate it after each migration.
+
+## Screens
+
+| Screen | State |
+|---|---|
+| Splash, Login | Built, matched to Figma in a browser; needs a look on real phones |
+| Complete your profile | Built, saves to `profiles`; shown once, while the profile is empty |
+| Home | Built, with a live map of the chosen route (`JourneyMap`; blank in the browser preview). |
+| Settings | Built, saves to `profiles`. Delete Account is left out on purpose |
+| Results | Built: live search, the four pills, an alert for empty routes. "View Trip" opens a placeholder |
+| Trip Details + Join, Host a trip, My Trips + Review, Alerts, Settle Up | Not built yet, in this order |

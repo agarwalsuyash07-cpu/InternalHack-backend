@@ -1,4 +1,4 @@
-# RideShare VIT: backend
+# RideShare VIT (TROVIO)
 
 Cab sharing for VIT Vellore students. Find people going to the same station or airport, split the fare fairly, and
 let the backend re-plan a trip on its own when a train or flight runs late.
@@ -7,8 +7,10 @@ let the backend re-plan a trip on its own when a train or flight runs late.
 - **Worker** (FastAPI, one container on Railway): job queue, travel monitor, trip agent, notifier (alerts + Expo push),
   fair-fare engine, and the `/search`, `/estimate` and `/parse-trip` endpoints.
 
-**Status (2026-12-09):** backend milestones 1–5 built, tested and deployed. No app in this repo: the Expo app is built
-separately against [docs/frontend-contract.md](docs/frontend-contract.md). Open items: [docs/remaining-work.md](docs/remaining-work.md).
+- **App** (Expo, iPhone and Android): in [frontend/](frontend/README.md), built screen by screen from the Figma file.
+
+**Status (2026-12-10):** the backend is built, tested and live on prod. The app has its splash, login, "complete your
+profile", Home, Results and Settings screens; the rest are in progress. Open items: [docs/remaining-work.md](docs/remaining-work.md).
 
 ## Docs
 
@@ -55,6 +57,7 @@ supabase/config.jsonc  local stack config (ports 443xx)
 backend/app/           api/ agent/ clients/ jobs/ services/ templates/
 backend/scripts/       seed.py (demo data), demo.py (end-to-end demo against a worker)
 backend/tests/         unit/ rls/ db/ scenarios/
+frontend/              the Expo app (own README)
 types/database.ts      generated Supabase types for the app
 docs/                  everything above, in depth
 ```
