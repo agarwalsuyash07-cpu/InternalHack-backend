@@ -13,7 +13,7 @@ redeployed). First real check: two students hosting the same route within 30 min
 `/health/deep` OK). Five no-ticket riders on prod are still `needs_regroup`, probably from the old time rule; the new rule
 doesn't move them back.
 
-**App status:** the Expo app now lives in [frontend/](../frontend/README.md) (branch `feat/trovio-app`). Google sign-in works
+**App status:** the Expo app now lives in [frontend/](../frontend/README.md). Google sign-in works
 in Expo Go against prod. Every Figma screen is built. Trip Details + Join, Host a trip, My Trips + Review, Alerts
 and Settle Up were tested with two users in a browser on the local stack, not yet on real phones or prod. The worker sends no CORS headers, so a web build of
 the app would need them added for its origin.
