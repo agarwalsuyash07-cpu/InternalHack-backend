@@ -3,13 +3,13 @@ import { useEffect, useState } from 'react';
 import type { Stop } from '@/lib/journey';
 import { supabase } from '@/lib/supabase';
 
-export type Place = { id: string; label: string; cluster_key: string; lat: number; lng: number };
+export type Place = { id: string; label: string; kind: string; cluster_key: string; lat: number; lng: number };
 let loaded: Place[] = [];
 
 /** Every place the backend knows, fetched once. */
 export async function loadPlaces(): Promise<Place[]> {
   if (loaded.length) return loaded;
-  const { data, error } = await supabase.from('places').select('id, label, cluster_key, lat, lng').order('label');
+  const { data, error } = await supabase.from('places').select('id, label, kind, cluster_key, lat, lng').order('label');
   if (error) throw new Error(error.message);
   return (loaded = data);
 }

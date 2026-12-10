@@ -14,8 +14,8 @@ redeployed). First real check: two students hosting the same route within 30 min
 doesn't move them back.
 
 **App status:** the Expo app now lives in [frontend/](../frontend/README.md) (branch `feat/trovio-app`). Google sign-in works
-in Expo Go against prod. Built: splash, login, complete your profile, Home, Settings, Results. Next, in order: Trip Details +
-Join, Host a trip, My Trips + Review, Alerts, Settle Up. The worker sends no CORS headers, so a web build of
+in Expo Go against prod. Every Figma screen is built. Trip Details + Join, Host a trip, My Trips + Review, Alerts
+and Settle Up were tested with two users in a browser on the local stack, not yet on real phones or prod. The worker sends no CORS headers, so a web build of
 the app would need them added for its origin.
 
 ## Acceptance checks still open
@@ -102,7 +102,7 @@ them or work around them as noted.
 
 ## App and demo
 
-- [ ] **The Expo app** ([frontend/](../frontend/README.md)): finish the screens listed under "App status". Left out of the
+- [ ] **The Expo app** ([frontend/](../frontend/README.md)): check the newest screens on both phones (see "App status"). Left out of the
       first version because Figma doesn't have them: `/parse-trip` text entry, day counts, push registration (Expo Go
       on Android can't receive push; alerts arrive through Realtime).
 - [ ] **Rehearse the demo** with the app open: [demo.md](demo.md).

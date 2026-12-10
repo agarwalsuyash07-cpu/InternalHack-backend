@@ -37,12 +37,13 @@ npx expo-doctor
 ## Layout
 
 ```
-src/app/          index (splash), login, complete-profile, auth (sign-in redirect), results, host and trip/[id] (placeholders)
-src/app/(tabs)/   the four tabs: home, trips (placeholder), alerts (placeholder), settings
-src/components/   Poster (scales the 390x844 artwork to any phone), Sheet (bottom sheet), TabBar, icons.ts (Figma icons)
+src/app/          index (splash), login, complete-profile, auth (sign-in redirect), results, host, trip/[id], settle/[id]
+src/app/(tabs)/   the four tabs: home, trips, alerts, settings
+src/components/   Poster (scales the 390x844 artwork to any phone), Sheet (bottom sheet), TabBar, AlertsProvider (live alerts and
+                  banner), icons.ts (Figma icons)
 src/lib/          supabase client, Google sign-in, profile rules, journey (stops, direction, date and time labels),
                   route (route line and map area), places, worker (signed-in calls to the worker),
-                  results (sorting and labels of the trip cards)
+                  results (sorting and labels of the trip cards), trips (status, fares, splits, updates), use-live (Realtime)
 src/theme.ts      colours and fonts from Figma
 assets/images/    artwork exported from Figma, resized
 ```
@@ -57,5 +58,12 @@ assets/images/    artwork exported from Figma, resized
 | Complete your profile | Built, saves to `profiles`; shown once, while the profile is empty |
 | Home | Built, with a live map of the chosen route (`JourneyMap`; blank in the browser preview). |
 | Settings | Built, saves to `profiles`. Delete Account is left out on purpose |
-| Results | Built: live search, the four pills, an alert for empty routes. "View Trip" opens a placeholder |
-| Trip Details + Join, Host a trip, My Trips + Review, Alerts, Settle Up | Not built yet, in this order |
+| Results | Built: live search, the four pills, an alert for empty routes |
+| Trip Details + Join | Built: live trip, riders' numbers after approval, updates, join / leave / cancel |
+| Host a trip | Built: a ticket number suggests the departure time; Auto only for Katpadi |
+| My Trips + Review | Built: upcoming and past, pending requests approved or declined in a sheet |
+| Alerts | Built: live, with a banner on other screens; merge suggestions answered in a sheet |
+| Settle Up | Built: equal or custom split, Pay via UPI, mark paid, confirm |
+
+Trip Details to Settle Up were tested end to end in a browser against the local stack with two users. They still need a
+look on real phones (maps, native time pickers, UPI apps and calls only exist there).

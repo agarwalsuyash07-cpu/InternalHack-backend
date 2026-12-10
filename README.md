@@ -9,8 +9,8 @@ let the backend re-plan a trip on its own when a train or flight runs late.
 
 - **App** (Expo, iPhone and Android): in [frontend/](frontend/README.md), built screen by screen from the Figma file.
 
-**Status (2026-12-10):** the backend is built, tested and live on prod. The app has its splash, login, "complete your
-profile", Home, Results and Settings screens; the rest are in progress. Open items: [docs/remaining-work.md](docs/remaining-work.md).
+**Status (2026-12-11):** the backend is built, tested and live on prod. Every app screen in the Figma file is built;
+Trip Details, Host a trip, My Trips, Alerts and Settle Up still need a check on real phones. Open items: [docs/remaining-work.md](docs/remaining-work.md).
 
 ## Docs
 

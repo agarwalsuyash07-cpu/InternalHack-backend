@@ -20,6 +20,8 @@ export const fonts = {
   logo: 'Montserrat_700Bold_Italic',
   tagline: 'Inter_400Regular_Italic',
   inter: 'Inter_400Regular',
+  interMedium: 'Inter_500Medium',
+  interSemi: 'Inter_600SemiBold',
   interBold: 'Inter_700Bold',
   body: 'Montserrat_400Regular',
   medium: 'Montserrat_500Medium',

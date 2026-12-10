@@ -13,7 +13,7 @@ export type Trip = {
 };
 export type Pill = 'all' | 'seats' | 'gender' | 'time';
 
-export function leaveTime(trip: Trip): Date {
+export function leaveTime(trip: Pick<Trip, 'leave_at' | 'window_start' | 'window_end'>): Date {
   if (trip.leave_at) return new Date(trip.leave_at);
   return new Date((Date.parse(trip.window_start) + Date.parse(trip.window_end)) / 2);
 }
@@ -33,5 +33,5 @@ export function ridersLabel(genders: string[]): string {
 }
 
 // Indian grouping (1,25,000) by hand: not every phone's JavaScript engine ships the en-IN locale.
-const group = (n: number) => String(n).replace(/(\d)(?=(\d\d)+\d$)/g, '$1,');
+export const group = (n: number) => String(n).replace(/(\d)(?=(\d\d)+\d$)/g, '$1,');
 export const rupees = (low: number, high: number) => (low === high ? `₹${group(low)}` : `₹${group(low)}–${group(high)}`);
