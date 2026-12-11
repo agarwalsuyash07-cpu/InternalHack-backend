@@ -34,7 +34,7 @@ test('dates and times read like the design', () => {
 
 test('searchStops matches names and station codes', () => {
   const stops = [...VIT_POINTS, ...HUBS];
-  assert.deepEqual(searchStops(stops, ' chennai ').map((s) => s.cluster), ['MAA']);
+  assert.deepEqual(searchStops(stops, ' chennai ').map((s) => s.cluster), ['MAA', 'MAS']);
   assert.deepEqual(searchStops(stops, 'kpd'), [katpadi]);
   assert.equal(searchStops(stops, '').length, stops.length);
 });
@@ -52,5 +52,5 @@ test('a ride request survives the trip through the URL', () => {
 
 test('routeLabel names both ends', () => {
   assert.equal(routeLabel(START), 'VIT Main Gate → Katpadi');
-  assert.equal(routeLabel({ from: chennai, to: lhj }), 'Chennai Airport → VIT LHJ');
+  assert.equal(routeLabel({ from: chennai, to: lhj }), 'Chennai Airport → VIT LH Hostels');
 });

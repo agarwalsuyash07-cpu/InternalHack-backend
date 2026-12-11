@@ -6,7 +6,7 @@ type Props = { open: boolean; value: string; onClose: () => void; onPick: (gende
 
 export function GenderSheet({ open, value, onClose, onPick }: Props) {
   return (
-    <Sheet open={open} onClose={onClose}>
+    <Sheet title="Gender" open={open} onClose={onClose}>
       {GENDERS.map((g) => (
         <SheetOption
           key={g.value}

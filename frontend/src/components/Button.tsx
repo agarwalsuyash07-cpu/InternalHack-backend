@@ -1,34 +1,54 @@
-import { ActivityIndicator, Pressable, type StyleProp, StyleSheet, Text, type TextStyle, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Pressable, type StyleProp, StyleSheet, Text, type ViewStyle } from 'react-native';
 
-import { fonts } from '@/theme';
+import { Icon, type IconName } from '@/components/Icon';
+import { colors, fonts } from '@/theme';
 
 const LOOK = {
-  yellow: { backgroundColor: '#facc15', color: '#0b0d12' },
-  green: { backgroundColor: '#d9e6dc', color: '#4a6b53' },
-  plain: { backgroundColor: '#ffffff', color: '#0b0d12' },
-  red: { backgroundColor: '#a8382b', color: '#ffffff' },
+  yellow: { backgroundColor: colors.taxi, borderColor: colors.taxiEdge, color: colors.ink },
+  plain: { backgroundColor: colors.white, borderColor: colors.line, color: colors.ink },
+  green: { backgroundColor: colors.greenTint, borderColor: colors.greenTint, color: colors.green },
+  red: { backgroundColor: colors.rust, borderColor: colors.rust, color: colors.white },
 };
 
-type Props = { label: string; onPress?: () => void; look?: keyof typeof LOOK; busy?: boolean; disabled?: boolean; style?: StyleProp<ViewStyle>; textStyle?: StyleProp<TextStyle> };
+type Props = {
+  label: string;
+  onPress?: () => void;
+  look?: keyof typeof LOOK;
+  /** Sits after the label; `iconFirst` puts it before. */
+  icon?: IconName;
+  iconFirst?: boolean;
+  busy?: boolean;
+  disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
+};
 
-/** The wide button at the bottom of a screen or sheet. Without `onPress` it only states something. */
-export function Button({ label, onPress, look = 'yellow', busy, disabled, style, textStyle }: Props) {
-  const { backgroundColor, color } = LOOK[look];
+/** Every button with words on it. Without `onPress` it only states something. */
+export function Button({ label, onPress, look = 'yellow', icon, iconFirst, busy, disabled, style }: Props) {
+  const { color, ...box } = LOOK[look];
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : 'text'}
+      accessibilityLabel={label}
       accessibilityState={{ disabled: disabled || busy, busy }}
       disabled={!onPress || disabled || busy}
-      style={({ pressed }) => [styles.button, { backgroundColor }, look === 'plain' && styles.plain, (pressed || disabled) && styles.dim, style]}
+      style={({ pressed }) => [styles.button, box, iconFirst && styles.iconFirst, pressed && styles.pressed, disabled && styles.off, style]}
       onPress={onPress}>
-      {busy ? <ActivityIndicator color={color} /> : <Text style={[styles.text, { color }, textStyle]}>{label}</Text>}
+      {busy ? (
+        <ActivityIndicator color={color} />
+      ) : (
+        <>
+          <Text style={[styles.text, { color }]}>{label}</Text>
+          {icon && <Icon name={icon} size={19} color={color} />}
+        </>
+      )}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  button: { minHeight: 48, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center', borderRadius: 16 },
-  plain: { borderWidth: 1, borderColor: '#e4e4e7' },
-  dim: { opacity: 0.6 },
-  text: { fontFamily: fonts.interBold, fontSize: 15, textAlign: 'center' },
+  button: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16, borderWidth: 1, borderRadius: 12 },
+  iconFirst: { flexDirection: 'row-reverse' },
+  pressed: { opacity: 0.8 },
+  off: { opacity: 0.6 },
+  text: { flexShrink: 1, fontFamily: fonts.bold, fontSize: 15, lineHeight: 20, textAlign: 'center' },
 });

@@ -1,17 +1,19 @@
-import { router, useFocusEffect } from 'expo-router';
-import { type ReactNode, useCallback, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Button } from '@/components/Button';
+import { Field, fieldText } from '@/components/Field';
 import { GenderSheet } from '@/components/GenderSheet';
-import { Icon } from '@/components/Icon';
+import { Icon, type IconName } from '@/components/Icon';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { Sheet } from '@/components/Sheet';
 import { useSession } from '@/lib/auth';
 import { genderLabel } from '@/lib/profile';
 import { formatPhone, normalizePhone, validUpi } from '@/lib/profile-rules';
 import { supabase } from '@/lib/supabase';
-import { colors, fonts } from '@/theme';
+import { card, colors, fonts, text } from '@/theme';
 import type { Database } from '../../../../types/database';
 
 type Profile = Database['public']['Tables']['profiles']['Row'];
@@ -20,7 +22,6 @@ type Changes = Partial<Pick<Profile, 'gender' | 'phone' | 'upi_id' | 'gender_pre
 const OFFLINE = 'Could not save. Check your internet and try again.';
 
 export default function Settings() {
-  const { top } = useSafeAreaInsets();
   const userId = useSession()?.user.id;
   const [profile, setProfile] = useState<Profile>();
   const [error, setError] = useState('');
@@ -58,110 +59,83 @@ export default function Settings() {
 
   return (
     <View style={styles.screen}>
-      <View style={[styles.header, { paddingTop: Math.max(top + 4, 36) }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back to Home" hitSlop={10} style={styles.back} onPress={() => router.navigate('/home')}>
-          <View style={{ transform: [{ rotate: '90deg' }] }}>
-            <Icon name="arrowDown" size={25.5} color="#000000" />
-          </View>
-        </Pressable>
-        <View style={styles.grow}>
-          <Text accessibilityRole="header" style={styles.title}>
-            Settings
-          </Text>
-          <Text style={styles.subtitle}>Manage your VIT Account and preferences</Text>
-        </View>
-      </View>
+      <ScreenHeader title="Settings" subtitle="Your account and preferences" />
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {error !== '' && (
           <Pressable accessibilityRole="button" onPress={load}>
-            <Text accessibilityLiveRegion="polite" style={styles.error}>
+            <Text accessibilityLiveRegion="polite" style={text.error}>
               {error} {!profile && <Text style={styles.retry}>Try again</Text>}
             </Text>
           </Pressable>
         )}
 
-        <Text style={styles.section}>PROFILE (GOOGLE VERIFIED)</Text>
-        <View style={[styles.card, styles.profileCard]}>
+        <View style={styles.card}>
           <View style={styles.person}>
             <Image source={profile?.avatar_url ? { uri: profile.avatar_url } : require('@assets/images/person.png')} style={styles.avatar} />
             <View style={styles.grow}>
-              <View style={styles.inline}>
-                <Text numberOfLines={1} style={styles.name}>
-                  {profile?.full_name?.toUpperCase() ?? ' '}
-                </Text>
-                <View style={[styles.badge, styles.inline, { gap: 4 }]}>
-                  <Icon name="lock" size={10} color="#3d3935" />
-                  <Text style={styles.badgeText}>google verified</Text>
-                </View>
-              </View>
-              <View style={[styles.inline, { justifyContent: 'space-between' }]}>
-                <Text numberOfLines={1} style={styles.email}>
-                  {profile?.email ?? ' '}
-                </Text>
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>Read only</Text>
-                </View>
-              </View>
+              <Text numberOfLines={1} style={text.heading}>
+                {profile?.full_name ?? ' '}
+              </Text>
+              <Text numberOfLines={1} style={text.body}>
+                {profile?.email ?? ' '}
+              </Text>
             </View>
           </View>
-          <View style={styles.line} />
-          <Row label="Gender" value={profile && genderLabel(profile.gender)} onPress={() => setChoosingGender(true)}>
-            <Icon name="chevronDown" size={14} color={colors.stone} />
-          </Row>
-          <View style={styles.line} />
-          <Row label="Phone Number" value={profile && (profile.phone ? formatPhone(profile.phone) : 'Add')} onPress={() => setEditing('phone')}>
-            <Icon name="pencil" size={12.4} color={colors.stone} />
-          </Row>
-          <View style={styles.line} />
-          <Row label="UPI ID" value={profile && (profile.upi_id ?? 'Add')} onPress={() => setEditing('upi_id')}>
-            <Icon name="pencil" size={12.4} color={colors.stone} />
-            {profile?.upi_id && validUpi(profile.upi_id) && <Icon name="verified" size={16} color={colors.stone} />}
-          </Row>
+          <View style={styles.locked}>
+            <Icon name="lock" size={14} color={colors.muted} />
+            <Text style={[text.body, styles.grow]}>Name and email come from Google</Text>
+          </View>
+          <Row label="Gender" value={profile && genderLabel(profile.gender)} icon="chevron" onPress={() => setChoosingGender(true)} />
+          <Row label="Phone number" value={profile && (profile.phone ? formatPhone(profile.phone) : 'Add')} icon="pencil" onPress={() => setEditing('phone')} />
+          <Row
+            label="UPI ID"
+            value={profile && (profile.upi_id ?? 'Add')}
+            icon="pencil"
+            verified={!!profile?.upi_id && validUpi(profile.upi_id)}
+            onPress={() => setEditing('upi_id')}
+          />
         </View>
 
-        <Text style={styles.section}>MATCHING & PRIVACY</Text>
         <View style={styles.card}>
+          <Text accessibilityRole="header" style={styles.heading}>
+            Matching and privacy
+          </Text>
           <Switch
-            title="Same-Gender Matching"
-            text={`Prioritize same-gender co riders${hasGender ? ` (${genderLabel(profile.gender)})` : ''}`}
+            title="Same-gender matching"
+            text={`Show same-gender co-riders first${hasGender ? ` (${genderLabel(profile.gender)})` : ''}`}
             on={profile?.gender_pref === 'same'}
             onChange={(on) => (on && !hasGender ? setError('Choose your gender first.') : save({ gender_pref: on ? 'same' : 'any' }))}
           />
-          <View style={styles.line} />
           <Switch
-            title="Hide Profile on Public Search"
-            text="Only approved trip partners can view phone/UPI"
+            line
+            title="Hide profile in search"
+            text="Only people on your trip see your phone and UPI ID"
             on={profile?.hide_profile === true}
             onChange={(on) => save({ hide_profile: on })}
           />
         </View>
 
-        <Text style={styles.section}>NOTIFICATIONS</Text>
         <View style={styles.card}>
+          <Text accessibilityRole="header" style={styles.heading}>
+            Notifications
+          </Text>
           <Switch
-            title="Push Notifications"
+            title="Trips"
             text="Join requests, approvals and messages"
             on={profile?.push_trips === true}
             onChange={(on) => save({ push_trips: on })}
           />
-          <View style={styles.line} />
           <Switch
-            title="Delay and Settle up alerts"
-            text="Train/flight delays and cost-split notifications"
+            line
+            title="Delays and settling up"
+            text="Late trains and flights, and who owes what"
             on={profile?.push_delays === true}
             onChange={(on) => save({ push_delays: on })}
           />
         </View>
 
-        <Text style={styles.section}>ACCOUNT</Text>
-        <View style={styles.card}>
-          <Pressable accessibilityRole="button" style={styles.account} onPress={() => supabase.auth.signOut({ scope: 'local' })}>
-            <Icon name="logout" size={20} color="#9e7347" />
-            <Text style={[styles.accountText, styles.grow]}>Log out</Text>
-            <Icon name="chevronRight" size={14} color={colors.stone} />
-          </Pressable>
-        </View>
+        <Button label="Log out" look="plain" icon="logout" iconFirst onPress={() => supabase.auth.signOut({ scope: 'local' })} />
       </ScrollView>
 
       <GenderSheet
@@ -171,38 +145,39 @@ export default function Settings() {
         // Same-gender matching needs a gender.
         onPick={(gender) => save(gender === 'undisclosed' ? { gender, gender_pref: 'any' } : { gender })}
       />
-      <Sheet open={editing !== null} onClose={() => setEditing(null)}>
+      <Sheet title={editing === 'phone' ? 'Phone number' : 'UPI ID'} open={editing !== null} onClose={() => setEditing(null)}>
         {editing && profile && <EditField field={editing} saved={profile[editing] ?? ''} save={save} onClose={() => setEditing(null)} />}
       </Sheet>
     </View>
   );
 }
 
-type RowProps = { label: string; value?: string; onPress: () => void; children: ReactNode };
+type RowProps = { label: string; value?: string; icon: IconName; verified?: boolean; onPress: () => void };
 
-function Row({ label, value, onPress, children }: RowProps) {
+function Row({ label, value, icon, verified, onPress }: RowProps) {
   return (
-    <Pressable accessibilityRole="button" accessibilityHint="Opens the editor" disabled={value === undefined} style={styles.row} onPress={onPress}>
-      <Text style={styles.rowText}>{label}</Text>
-      <Text numberOfLines={1} style={[styles.rowText, styles.rowValue]}>
+    <Pressable accessibilityRole="button" accessibilityHint="Opens the editor" disabled={value === undefined} style={({ pressed }) => [styles.row, styles.line, pressed && styles.pressed]} onPress={onPress}>
+      <Text style={text.strong}>{label}</Text>
+      <Text numberOfLines={1} style={styles.value}>
         {value}
       </Text>
-      {children}
+      {verified && <Icon name="verified" size={17} color={colors.green} />}
+      <Icon name={icon} size={16} color={colors.muted} />
     </Pressable>
   );
 }
 
-type SwitchProps = { title: string; text: string; on: boolean; onChange: (on: boolean) => void };
+type SwitchProps = { title: string; text: string; on: boolean; line?: boolean; onChange: (on: boolean) => void };
 
-function Switch({ title, text, on, onChange }: SwitchProps) {
+function Switch({ title, text: about, on, line, onChange }: SwitchProps) {
   return (
-    <Pressable accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={title} accessibilityHint={text} style={styles.switchRow} onPress={() => onChange(!on)}>
+    <Pressable accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={title} accessibilityHint={about} style={[styles.row, line && styles.line]} onPress={() => onChange(!on)}>
       <View style={styles.grow}>
-        <Text style={styles.switchTitle}>{title}</Text>
-        <Text style={styles.small}>{text}</Text>
+        <Text style={text.strong}>{title}</Text>
+        <Text style={text.body}>{about}</Text>
       </View>
-      <Animated.View style={[styles.track, on && { backgroundColor: '#e5b822' }]}>
-        <Animated.View style={[styles.knob, on && { transform: [{ translateX: 20 }] }]} />
+      <Animated.View style={[styles.track, on && styles.trackOn]}>
+        <Animated.View style={[styles.knob, on && styles.knobOn]} />
       </Animated.View>
     </Pressable>
   );
@@ -228,96 +203,54 @@ function EditField({ field, saved, save, onClose }: EditProps) {
   }
 
   return (
-    <View>
-      <Text style={styles.switchTitle}>{isPhone ? 'Phone Number' : 'UPI ID'}</Text>
-      <TextInput
-        autoFocus
-        accessibilityLabel={isPhone ? 'Phone Number' : 'UPI ID'}
-        style={styles.input}
-        value={typed}
-        onChangeText={setTyped}
-        onSubmitEditing={submit}
-        placeholder={isPhone ? '98765 43210' : 'name@bank'}
-        placeholderTextColor={colors.placeholder}
-        keyboardType={isPhone ? 'phone-pad' : 'email-address'}
-        autoCapitalize="none"
-        autoCorrect={false}
-        maxLength={60}
-      />
-      <Text accessibilityLiveRegion="polite" style={[styles.error, { minHeight: 18 }]}>
-        {error}
-      </Text>
-      <Pressable accessibilityRole="button" disabled={busy} style={[styles.save, busy && { opacity: 0.7 }]} onPress={submit}>
-        <Text style={styles.saveText}>{busy ? 'Saving…' : 'Save'}</Text>
-      </Pressable>
+    <View style={styles.edit}>
+      <Field icon={isPhone ? 'phone' : 'wallet'}>
+        <TextInput
+          autoFocus
+          accessibilityLabel={isPhone ? 'Phone number' : 'UPI ID'}
+          style={fieldText.input}
+          value={typed}
+          onChangeText={setTyped}
+          onSubmitEditing={submit}
+          placeholder={isPhone ? '98765 43210' : 'name@bank'}
+          placeholderTextColor={colors.muted}
+          keyboardType={isPhone ? 'phone-pad' : 'email-address'}
+          autoCapitalize="none"
+          autoCorrect={false}
+          maxLength={60}
+        />
+      </Field>
+      {error !== '' && (
+        <Text accessibilityLiveRegion="polite" style={text.error}>
+          {error}
+        </Text>
+      )}
+      <Button label="Save" busy={busy} onPress={submit} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.white },
+  screen: { flex: 1, backgroundColor: colors.paper },
   grow: { flex: 1 },
-  inline: { flexDirection: 'row', alignItems: 'center' },
+  content: { gap: 10, paddingHorizontal: 18, paddingBottom: 18 },
+  retry: { fontFamily: fonts.bold, textDecorationLine: 'underline' },
 
-  header: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: colors.line },
-  back: { width: 26.5, height: 26.5, borderWidth: 1, borderColor: '#000000' },
-  title: { fontFamily: fonts.heading, fontSize: 14, lineHeight: 15, color: '#000000' },
-  subtitle: { fontFamily: fonts.medium, fontSize: 12, lineHeight: 14, color: colors.muted },
+  card: { ...card, paddingBottom: 4 },
+  heading: { ...text.heading, marginBottom: 4 },
+  person: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  avatar: { width: 48, height: 48, borderRadius: 24 },
+  locked: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, marginBottom: 12 },
 
-  content: { paddingLeft: 13, paddingRight: 19, paddingBottom: 20 },
-  section: { marginTop: 16, marginBottom: 12, fontFamily: fonts.heading, fontSize: 11.5, lineHeight: 14, color: '#5c5752' },
-  card: {
-    paddingHorizontal: 9,
-    borderWidth: 1,
-    borderColor: '#e8e3dc',
-    borderRadius: 6,
-    backgroundColor: colors.white,
-    boxShadow: '0px 2px 8px #00000040',
-  },
-  profileCard: { borderWidth: 0, borderRadius: 14, paddingBottom: 6 },
-  line: { height: 1, backgroundColor: colors.line },
+  row: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10 },
+  line: { borderTopWidth: 1, borderColor: colors.divider },
+  pressed: { opacity: 0.6 },
+  value: { flex: 1, textAlign: 'right', fontFamily: fonts.medium, fontSize: 14, lineHeight: 20, color: colors.slate },
 
-  person: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingTop: 9, paddingBottom: 4 },
-  avatar: { width: 30, height: 30, borderRadius: 15, marginLeft: -4 },
-  name: { flexShrink: 1, marginRight: 11, fontFamily: fonts.name, fontSize: 16, lineHeight: 20, color: colors.stoneDark },
-  email: { flexShrink: 1, marginRight: 8, fontFamily: fonts.body, fontSize: 12.5, lineHeight: 16, color: colors.stone },
-  badge: { height: 18, paddingHorizontal: 4, justifyContent: 'center', borderRadius: 6, backgroundColor: '#f4f1ec' },
-  badgeText: { fontFamily: fonts.body, fontSize: 10, color: colors.placeholder },
+  track: { width: 48, height: 28, padding: 3, borderRadius: 14, backgroundColor: colors.off, transitionProperty: 'backgroundColor', transitionDuration: 150 },
+  trackOn: { backgroundColor: colors.orange },
+  knob: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.white, transitionProperty: 'transform', transitionDuration: 150 },
+  knobOn: { transform: [{ translateX: 20 }] },
 
-  row: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  rowText: { fontFamily: fonts.body, fontSize: 14, color: colors.stoneDark },
-  rowValue: { flex: 1, textAlign: 'right' },
-
-  switchRow: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
-  switchTitle: { fontFamily: fonts.heading, fontSize: 14, lineHeight: 18, color: colors.stoneDark },
-  small: { fontFamily: fonts.heading, fontSize: 11, lineHeight: 14, color: colors.stone },
-  track: {
-    width: 46,
-    height: 28.9,
-    padding: 2.2,
-    borderRadius: 999,
-    backgroundColor: colors.line,
-    transitionProperty: 'backgroundColor',
-    transitionDuration: 150,
-  },
-  knob: { width: 22, height: 24.5, borderRadius: 999, backgroundColor: colors.white, transitionProperty: 'transform', transitionDuration: 150 },
-
-  account: { minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 4 },
-  accountText: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 18, color: '#9e7347' },
-
-  error: { marginTop: 10, fontFamily: fonts.medium, fontSize: 12, lineHeight: 18, color: colors.red },
-  retry: { fontFamily: fonts.heading, textDecorationLine: 'underline' },
-  input: {
-    height: 48,
-    marginTop: 10,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderColor: '#dfdbd2',
-    borderRadius: 12,
-    fontFamily: fonts.body,
-    fontSize: 16,
-    color: colors.stoneDark,
-  },
-  save: { height: 48, marginTop: 4, alignItems: 'center', justifyContent: 'center', borderRadius: 999, backgroundColor: colors.yellow },
-  saveText: { fontFamily: fonts.bold, fontSize: 16, color: '#000000' },
+  edit: { gap: 10 },
 });

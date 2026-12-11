@@ -7,9 +7,8 @@ import asyncpg
 
 from app.agent.state import Member, Message, Regroup, TripState
 from app.api.search import TRIPS_SQL, to_candidate
-from app.clients.routes_api import RoutesClient
+from app.clients.routes_api import RouteResult
 from app.services import matcher
-from app.services.estimator import estimate_route
 from app.services.fares import fare_for, per_head, rupee_range
 from app.services.scheduler_math import Buffers, MemberTimes, fits, preferred_time, schedule
 from app.templates.messages import ist_hhmm
@@ -22,7 +21,7 @@ class Ctx:
     conn: asyncpg.Connection
     cfg: dict
     b: Buffers
-    routes: RoutesClient
+    route: RouteResult | None  # looked up before the transaction; None when the trip already has its estimate
 
 
 TRIP_SQL = """
@@ -105,11 +104,7 @@ async def load_state(ctx: Ctx, s: TripState) -> str:
 async def refresh_estimates(ctx: Ctx, s: TripState) -> str:
     if s.duration_s and s.distance_m:
         return "using stored route estimate"
-    t = s.trip
-    oc, _, dc = t["route_key"].partition("->")
-    r = await estimate_route(
-        ctx.routes, t["origin_lat"], t["origin_lng"], t["dest_lat"], t["dest_lng"], oc, dc, t["leave_at"] or t["window_start"]
-    )
+    r = ctx.route
     s.duration_s, s.distance_m = r.duration_s, r.distance_m
     s.trip["route_polyline"] = r.polyline
     s.actions_taken.append("estimate_route")

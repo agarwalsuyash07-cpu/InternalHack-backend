@@ -6,7 +6,7 @@
 Expo app ──RLS/RPC/Realtime──► Supabase (Postgres, Auth, Realtime) ──triggers──► public.jobs
     │                                                                              │ SKIP LOCKED
     └──HTTPS + user JWT──► Worker (FastAPI, one container on Railway)              ▼
-                             /search /estimate /parse-trip     job runner ──► handlers
+                             /search /estimate /watches        job runner ──► handlers
                              /health /health/deep /demo/*        ├─ trip agent  ──► trips, trip_members, trip_state, agent_events
                              APScheduler, every 5 min:           ├─ notifier    ──► alerts + Expo push
                                travel monitor ──► status_events  └─ fares       ──► trips.fare_*
@@ -76,9 +76,9 @@ Runs every 5 minutes (and on `/demo/tick-now`).
 2. Poll only when due, around the member's expected time (scheduled + current delay): nothing until 6 h before,
    every 30 min from 6 h to 2 h, every 10 min in the last 2 h. `to_hub` members are watched until departure;
    `from_hub` members until arrival + 30 min. Stop on `departed` (to_hub), `arrived` or `cancelled`.
-3. Provider chain: demo row (if any) → RailRadar for trains; demo row → Aviationstack → AeroDataBox → AeroAPI for flights (each only if its key is set). Each real
+3. Provider chain: demo row (if any) → RailRadar for trains; demo row → Aviationstack for flights (only if its key is set). Each real
    provider first takes a call from its daily budget (`api_usage`, atomic). 429/5xx puts the provider on a 10-minute
-   cooldown and tries the next one, once. "Not found" stops the chain.
+   cooldown. "Not found" stops the chain.
 4. Success: store a `status_events` row, update each member's delay and status, and enqueue `travel_status_changed`
    when the delay moved by ≥ 10 min (`delay_change_threshold_min`) or the trip was cancelled.
 5. Failure (quota, outage, not found): store an `unknown` event, mark members `unknown`, **change nothing else**.
@@ -122,8 +122,7 @@ load_state ─┬─ trip gone / inactive / replayed job ───────�
 
 ## Notifier (`services/notifier.py`, `templates/messages.py`)
 
-For each `notify` job: render the template (times in IST), optionally let the LLM reword the body (`LLM_REWRITE`,
-≤140 chars, 8 s timeout, template on any failure), insert one `alerts` row per user with dedupe key
+For each `notify` job: render the template (times in IST), insert one `alerts` row per user with dedupe key
 `<type>:<trip>:<user>:<event key>`, and push only for rows that were actually new. Pushes go to every device of the user
 in batches of 100 with `data = {type, trip_id, alert_id}`. Tokens reported `DeviceNotRegistered` are deleted, from
 tickets immediately and from receipts after 15 minutes. A push failure never fails the job: the alert row is what counts.
@@ -155,13 +154,20 @@ ways (yours, the host's, and every approved member's). Ranking, lower first: min
 leave time (or window middle) + 0.5 per 100 m between pickup points; top 20. The SQL
 mirror `private.gender_compatible` enforces the same rule in `request_join`.
 
-## LLM (`clients/llm.py`, `services/trip_parser.py`)
+## Rate limits
 
-Used only by `/parse-trip` and the optional alert rewrite; every decision above is deterministic code.
+| What | Limit | Where it lives |
+|---|---|---|
+| `/search` | 60/min per user | memory (`app/ratelimit.py`) |
+| `/estimate` | 60/min and 200/day per user | memory |
+| `/watches` | 20/min per user, 10 active | memory, table |
+| `/health/deep` | one set of queries per 10 s | memory |
+| Hosting, joining, registering a phone | 10, 20 and 20 an hour per user (`app_config.rate_limits`) | triggers + `private.rate_limits` |
+| TomTom | 600/day (`api_budgets.tomtom`), 5/s, 24 h cache, 1 min rest after an outage | `api_usage`, memory |
+| RailRadar, Aviationstack | 3/day each, 10 min rest after an outage | `api_usage`, memory |
+| Expo push | 500 notifications/s | memory |
 
-- `gemini` (default): Gemini Interactions API over HTTPS, model `gemini-3.5-flash-lite`, JSON-schema output.
-- `anthropic`: Claude via the official SDK (`messages.parse` with a Pydantic schema).
-- `mock`: a rule-based parser (place names, today/tomorrow/dates, times, train/flight numbers, seats, bags).
-
-The extraction is then checked by `build_draft`: places must exist, times must be valid, numbers in range. A missing
-required field or any LLM failure returns 422 with the partial draft (the rule-based one if the LLM failed).
+Over an HTTP limit: `429` with the seconds to wait in `Retry-After`. Over a database limit: `RATE_LIMITED`. Over a
+TomTom limit nothing fails: the estimate is the straight-line one, marked `approximate`. Limits are per user, not per
+IP address, because a whole campus can share one. Reads and profile edits the app sends straight to Supabase have no
+limit of ours.

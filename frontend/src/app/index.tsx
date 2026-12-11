@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
+import { Icon } from '@/components/Icon';
 import { Poster, PosterText, usePosterFrame, Wordmark } from '@/components/Poster';
 import { useSession } from '@/lib/auth';
 import { colors, fonts } from '@/theme';
@@ -44,22 +45,23 @@ export default function Splash() {
         source={require('@assets/images/logo.png')}
         style={[box(116.7, 54.7), styles.logo, { width: 135.4 * s, height: 135.4 * s }]}
       />
-      <View style={box(109, 165)}>
+      <View style={[box(0, 165), { width: 390 * s }]}>
         <Wordmark s={s} />
       </View>
-      <PosterText style={[box(121, 214), styles.tagline, { fontSize: 20 * s, lineHeight: 24 * s }]}>Move Together.</PosterText>
-      <PosterText style={[box(65, 264), styles.title, { fontSize: 28 * s, lineHeight: 35 * s }]}>Find your people.</PosterText>
-      <PosterText style={[box(77, 299), styles.subtitle, { fontSize: 28 * s, lineHeight: 35 * s }]}>Share your ride.</PosterText>
+      <PosterText style={[box(0, 214), styles.tagline, { width: 390 * s, fontSize: 18 * s, lineHeight: 24 * s }]}>Move Together.</PosterText>
+      <PosterText style={[box(0, 264), styles.title, { width: 390 * s, fontSize: 28 * s, lineHeight: 35 * s, letterSpacing: -1.1 * s }]}>Find your people.</PosterText>
+      <PosterText style={[box(0, 296), styles.title, styles.subtitle, { width: 390 * s, fontSize: 28 * s, lineHeight: 35 * s, letterSpacing: -1.1 * s }]}>Share your ride.</PosterText>
       <Animated.Image
         source={require('@assets/images/car.png')}
         style={[styles.car, { width: 160 * s, height: 160 * s }, car]}
       />
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Get Started"
+        accessibilityLabel="Get started"
         onPress={() => router.replace('/login')}
-        style={[styles.button, { left: 45 * s, bottom: 36 * s, width: 300 * s, height: 56 * s, paddingTop: s }]}>
-        <PosterText style={[styles.buttonText, { fontSize: 20 * s, lineHeight: 25 * s }]}>Get Started→</PosterText>
+        style={[styles.button, { left: 45 * s, bottom: 36 * s, width: 300 * s, height: 52 * s, gap: 8 * s, borderRadius: 12 * s }]}>
+        <PosterText style={[styles.buttonText, { fontSize: 17 * s, lineHeight: 22 * s }]}>Get started</PosterText>
+        <Icon name="arrow" size={20 * s} />
       </Pressable>
     </Poster>
   );
@@ -67,16 +69,18 @@ export default function Splash() {
 
 const styles = StyleSheet.create({
   logo: { transform: [{ rotate: '0.61deg' }] },
-  tagline: { fontFamily: fonts.tagline, color: colors.muted },
-  title: { fontFamily: fonts.bold },
-  subtitle: { fontFamily: fonts.boldItalic, color: colors.brown },
+  tagline: { textAlign: 'center', fontFamily: fonts.medium, color: colors.slate },
+  title: { textAlign: 'center', fontFamily: fonts.extra },
+  subtitle: { color: colors.rust },
   car: { position: 'absolute', left: 0, top: 0 },
   button: {
     position: 'absolute',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 999,
-    backgroundColor: colors.yellow,
+    borderWidth: 1,
+    borderColor: colors.taxiEdge,
+    backgroundColor: colors.taxi,
   },
-  buttonText: { fontFamily: fonts.bold, color: '#000000' },
+  buttonText: { fontFamily: fonts.bold },
 });

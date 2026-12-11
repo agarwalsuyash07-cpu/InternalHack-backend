@@ -88,24 +88,24 @@ export default function Login() {
           style={[{ width: 135.4 * s, height: 135.4 * s }, rocking]}
         />
       </Animated.View>
-      <Animated.View style={[at(109, 165), wordmark]}>
+      <Animated.View style={[at(0, 165), { width: 390 * s }, wordmark]}>
         <Wordmark s={s} />
       </Animated.View>
-      <Animated.View style={[at(121, 214), tagline]}>
-        <PosterText style={[styles.tagline, { fontSize: 20 * s, lineHeight: 24 * s }]}>Move Together.</PosterText>
+      <Animated.View style={[at(0, 214), { width: 390 * s }, tagline]}>
+        <PosterText style={[styles.tagline, { fontSize: 18 * s, lineHeight: 24 * s }]}>Move Together.</PosterText>
       </Animated.View>
-      <Animated.View style={[at(140, 252), styles.badge, { width: 102 * s, height: 22 * s }, tagline]}>
-        <PosterText style={[styles.badgeText, { fontSize: 10 * s, lineHeight: 13 * s, letterSpacing: 0.6 * s }]}>
-          VIT EXCLUSIVE
+      <Animated.View style={[at(127, 250), styles.badge, { width: 136 * s, height: 26 * s, borderRadius: 6 * s }, tagline]}>
+        <PosterText style={[styles.badgeText, { fontSize: 13 * s, lineHeight: 17 * s }]}>
+          VIT Campus Pool
         </PosterText>
       </Animated.View>
 
       <Animated.View style={[low(24, 563, 342, 266), card]}>
-        <View style={[styles.card, { borderRadius: 24 * s }]} />
+        <View style={[styles.card, { borderRadius: 20 * s }]} />
       </Animated.View>
-      <Animated.View style={[low(76, 584, 260, 64), heading]}>
-        <PosterText style={[styles.title, { fontSize: 28 * s, lineHeight: 35 * s }]}>Find your people.</PosterText>
-        <PosterText style={[styles.subtitle, { left: s, top: 29 * s, fontSize: 28 * s, lineHeight: 35 * s }]}>
+      <Animated.View style={[low(24, 584, 342, 64), heading]}>
+        <PosterText style={[styles.title, { fontSize: 28 * s, lineHeight: 35 * s, letterSpacing: -1.1 * s }]}>Find your people.</PosterText>
+        <PosterText style={[styles.title, styles.subtitle, { top: 31 * s, fontSize: 28 * s, lineHeight: 35 * s, letterSpacing: -1.1 * s }]}>
           Share your ride.
         </PosterText>
       </Animated.View>
@@ -115,9 +115,9 @@ export default function Login() {
           accessibilityRole="button"
           disabled={busy}
           onPress={signIn}
-          onPressIn={() => pressTo(0.84)}
+          onPressIn={() => pressTo(0.96)}
           onPressOut={() => pressTo(1)}>
-          <Animated.View style={[styles.google, { height: 50 * s, paddingLeft: 47 * s, paddingTop: 2 * s, gap: 11 * s }, pressing]}>
+          <Animated.View style={[styles.google, { height: 50 * s, gap: 11 * s, borderRadius: 12 * s }, pressing]}>
             <GoogleIcon size={20 * s} />
             <PosterText style={[styles.googleText, { fontSize: 16 * s, lineHeight: 20 * s }]}>Sign in with Google</PosterText>
           </Animated.View>
@@ -125,10 +125,10 @@ export default function Login() {
         <View style={[styles.hint, { top: 73 * s, height: 40 * s, borderRadius: 12 * s }]}>
           <Image
             source={require('@assets/images/shield.png')}
-            style={{ marginLeft: 8 * s, width: 27 * s, height: 27 * s }}
+            style={{ width: 20 * s, height: 20 * s }}
           />
-          <PosterText style={[styles.hintText, { marginLeft: 7 * s, fontSize: 13 * s, lineHeight: 16 * s }]}>
-            Use your official <Text style={styles.title}>@vitstudent.ac.in</Text> email
+          <PosterText style={[styles.hintText, { marginLeft: 6 * s, fontSize: 13 * s, lineHeight: 16 * s }]}>
+            Use your official <Text style={styles.strong}>@vitstudent.ac.in</Text> email
           </PosterText>
         </View>
         <PosterText
@@ -144,30 +144,26 @@ export default function Login() {
 
 const styles = StyleSheet.create({
   background: { position: 'absolute' },
-  tagline: { fontFamily: fonts.tagline, color: colors.muted },
-  badge: { alignItems: 'center', justifyContent: 'center', borderRadius: 999, backgroundColor: colors.brown },
-  badgeText: { fontFamily: fonts.bold, color: colors.white },
-  card: { flex: 1, backgroundColor: colors.white, opacity: 0.92, boxShadow: '0px 8px 24px #0000001f' },
-  title: { fontFamily: fonts.bold },
-  subtitle: { position: 'absolute', fontFamily: fonts.boldItalic, color: colors.brown },
-  google: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 999,
-    backgroundColor: colors.white,
-    boxShadow: '0px 4px 6px #00000014',
-  },
-  googleText: { fontFamily: fonts.semibold },
+  tagline: { textAlign: 'center', fontFamily: fonts.medium, color: colors.slate },
+  badge: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.tintEdge, backgroundColor: colors.tint },
+  badgeText: { fontFamily: fonts.semibold, color: colors.tintInk },
+  card: { flex: 1, borderWidth: 1, borderColor: colors.line, backgroundColor: '#fffffff2', boxShadow: '0px 8px 24px #42321c1f' },
+  title: { textAlign: 'center', fontFamily: fonts.extra },
+  subtitle: { position: 'absolute', left: 0, right: 0, color: colors.rust },
+  google: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white },
+  googleText: { fontFamily: fonts.bold },
   hint: {
     position: 'absolute',
     left: 0,
     right: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.cream,
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.tileEdge,
+    backgroundColor: colors.tile,
   },
-  hintText: { flex: 1, fontFamily: fonts.regular, color: colors.brownDark },
-  error: { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontFamily: fonts.semibold, color: colors.red },
+  hintText: { flexShrink: 1, fontFamily: fonts.regular, color: colors.tintInk },
+  strong: { fontFamily: fonts.bold },
+  error: { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontFamily: fonts.medium, color: colors.rust },
 });

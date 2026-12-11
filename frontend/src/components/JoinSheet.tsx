@@ -1,14 +1,15 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/Button';
+import { Field, fieldText } from '@/components/Field';
 import { Sheet } from '@/components/Sheet';
 import { Stepper } from '@/components/Stepper';
 import { WhenPicker } from '@/components/WhenPicker';
 import { timeLabel } from '@/lib/journey';
 import { supabase } from '@/lib/supabase';
 import { nearestTime, rpcError, shortTime, type TripRow } from '@/lib/trips';
-import { fonts } from '@/theme';
+import { colors, text } from '@/theme';
 
 type Props = { open: boolean; trip: TripRow; leave: Date; seatsLeft: number; byAir: boolean; onClose: () => void; onSent: () => void };
 
@@ -23,6 +24,7 @@ export function JoinSheet({ open, trip, leave, seatsLeft, byAir, onClose, onSent
 
   const toHub = trip.direction === 'to_hub';
   const vehicle = byAir ? 'flight' : 'train';
+  const Vehicle = byAir ? 'Flight' : 'Train';
 
   async function send() {
     const ticket = number.trim() !== '';
@@ -43,27 +45,22 @@ export function JoinSheet({ open, trip, leave, seatsLeft, byAir, onClose, onSent
   }
 
   return (
-    <Sheet open={open} onClose={onClose}>
-      <ScrollView keyboardShouldPersistTaps="handled" style={styles.body} showsVerticalScrollIndicator={false}>
-        <Text accessibilityRole="header" style={styles.title}>
-          Request to Join
-        </Text>
-        <TextInput
-          accessibilityLabel={`${byAir ? 'Flight' : 'Train'} number, optional`}
-          style={[styles.field, styles.input]}
-          value={number}
-          onChangeText={setNumber}
-          placeholder="Train/Flight no. (optional)"
-          placeholderTextColor="#64748b"
-          autoCapitalize="characters"
-          autoCorrect={false}
-          maxLength={10}
-        />
-        <Pressable accessibilityRole="button" style={styles.field} onPress={() => setPicking(!picking)}>
-          <Text style={[styles.fieldText, time && { color: '#0b0d12' }]}>
-            {toHub ? 'Departure' : 'Arrival'} time{time ? ` · ${timeLabel(time)}` : ''}
-          </Text>
-        </Pressable>
+    <Sheet title="Request to join" open={open} onClose={onClose}>
+      <ScrollView keyboardShouldPersistTaps="handled" style={styles.body} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <Field icon={byAir ? 'plane' : 'train'} label={`${Vehicle} number (optional)`}>
+          <TextInput
+            accessibilityLabel={`${Vehicle} number, optional`}
+            style={fieldText.input}
+            value={number}
+            onChangeText={setNumber}
+            placeholder={byAir ? 'e.g. 6E 2341' : 'e.g. 12008'}
+            placeholderTextColor={colors.muted}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            maxLength={10}
+          />
+        </Field>
+        <Field icon="clock" chevron label={`${toHub ? 'Departure' : 'Arrival'} time`} value={time ? timeLabel(time) : 'Add time'} empty={!time} onPress={() => setPicking(!picking)} />
         <WhenPicker
           inline
           mode={picking ? 'time' : null}
@@ -72,29 +69,28 @@ export function JoinSheet({ open, trip, leave, seatsLeft, byAir, onClose, onSent
           onClose={() => setPicking(false)}
         />
         <View style={styles.row}>
-          <Text style={styles.label}>Seats needed:</Text>
+          <Text style={styles.label}>Seats needed</Text>
           <Stepper label="seats" value={seats} min={1} max={Math.min(seatsLeft, 6)} onChange={setSeats} />
         </View>
-        <View style={styles.row}>
-          <Text style={styles.label}>Bags:</Text>
+        <View style={[styles.row, styles.line]}>
+          <Text style={styles.label}>Large bags</Text>
           <Stepper label="bags" value={bags} min={0} max={Math.min(trip.bags_total, 6)} onChange={setBags} />
         </View>
-        <Text accessibilityLiveRegion="polite" style={styles.error}>
-          {error}
-        </Text>
-        <Button label="Send Request" busy={busy} onPress={send} />
+        {error !== '' && (
+          <Text accessibilityLiveRegion="polite" style={text.error}>
+            {error}
+          </Text>
+        )}
+        <Button label="Send request" busy={busy} onPress={send} />
       </ScrollView>
     </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  body: { flexGrow: 0, marginTop: 9, marginBottom: 16, marginHorizontal: -4 },
-  title: { marginLeft: 4, marginBottom: 20, fontFamily: fonts.interBold, fontSize: 18, lineHeight: 22, color: '#0b0d12' },
-  field: { height: 46, marginBottom: 12, paddingHorizontal: 22, justifyContent: 'center', borderWidth: 1, borderColor: '#e4e4e7', borderRadius: 12 },
-  input: { paddingVertical: 0, fontFamily: fonts.inter, fontSize: 12, color: '#0b0d12' },
-  fieldText: { fontFamily: fonts.inter, fontSize: 12, color: '#64748b' },
-  row: { height: 37, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 7 },
-  label: { fontFamily: fonts.interMedium, fontSize: 14, color: '#0b0d12' },
-  error: { minHeight: 57, paddingVertical: 12, paddingHorizontal: 7, fontFamily: fonts.inter, fontSize: 12, lineHeight: 18, color: '#a8382b' },
+  body: { flexGrow: 0 },
+  content: { gap: 10 },
+  row: { minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  line: { paddingTop: 10, borderTopWidth: 1, borderColor: colors.divider },
+  label: { ...text.strong, flex: 1 },
 });

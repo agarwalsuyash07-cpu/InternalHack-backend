@@ -4,14 +4,16 @@ import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
-import { BackHeader } from '@/components/BackHeader';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
+import { Icon } from '@/components/Icon';
 import { JoinSheet } from '@/components/JoinSheet';
 import { JourneyMap } from '@/components/JourneyMap';
+import { Note } from '@/components/Note';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { Sheet } from '@/components/Sheet';
 import { useSession } from '@/lib/auth';
-import { HUBS, timeLabel } from '@/lib/journey';
+import { stopName, timeLabel } from '@/lib/journey';
 import { loadPlaces, type Place } from '@/lib/places';
 import { formatPhone } from '@/lib/profile-rules';
 import { leaveTime, rupees } from '@/lib/results';
@@ -37,7 +39,7 @@ import {
 } from '@/lib/trips';
 import { useLive } from '@/lib/use-live';
 import { callWorker } from '@/lib/worker';
-import { colors, fonts } from '@/theme';
+import { card, colors, fonts, footer, text } from '@/theme';
 
 type Person = { key: string; name: string; role: string; seats: number; contact?: Contact };
 type Loaded = { trip: TripRow; me?: MemberRow; people: Person[]; updates: Update[]; places: Place[]; fare: [number, number] | null };
@@ -107,7 +109,7 @@ async function fareOf(trip: TripRow): Promise<[number, number] | null> {
 }
 
 function TripDetails({ id, userId }: { id: string; userId: string }) {
-  const { top, bottom } = useSafeAreaInsets();
+  const { bottom } = useSafeAreaInsets();
   const [data, setData] = useState<Loaded | null>();
   const [failed, setFailed] = useState(false);
   const [sheet, setSheet] = useState<'join' | 'leave' | Person | null>(null);
@@ -135,29 +137,24 @@ function TripDetails({ id, userId }: { id: string; userId: string }) {
     load,
   );
 
-  const header = (badge?: React.ReactNode) => (
-    <View style={{ paddingTop: Math.max(top + 4, 25) }}>
-      <BackHeader title="Trip Details">{badge}</BackHeader>
-    </View>
-  );
   if (!data) {
     const gone = data === null;
     return (
       <View style={styles.screen}>
-        {header()}
-        {gone || failed ? (
-          <View style={[styles.card, styles.note]}>
-            <Text style={styles.strong}>{gone ? 'This trip is no longer open' : 'Couldn’t load this trip'}</Text>
-            <Text style={styles.small}>{gone ? 'It may be full, over or cancelled.' : OFFLINE}</Text>
-            <Button label={gone ? 'Back to Home' : 'Try again'} style={styles.noteButton} onPress={gone ? () => router.navigate('/home') : load} />
-          </View>
-        ) : (
-          <View accessibilityLabel="Loading trip">
-            {[200, 70, 85, 110].map((height) => (
-              <View key={height} style={[styles.card, styles.loading, { height }]} />
-            ))}
-          </View>
-        )}
+        <ScreenHeader back title="Trip details" />
+        <View style={styles.content}>
+          {gone || failed ? (
+            <Note title={gone ? 'This trip is no longer open' : 'Couldn’t load this trip'} text={gone ? 'It may be full, over or cancelled.' : OFFLINE}>
+              <Button label={gone ? 'Back to Home' : 'Try again'} onPress={gone ? () => router.navigate('/home') : load} />
+            </Note>
+          ) : (
+            <View accessibilityLabel="Loading trip" style={styles.loadingList}>
+              {[200, 74, 96, 150].map((height) => (
+                <View key={height} style={[styles.loading, { height }]} />
+              ))}
+            </View>
+          )}
+        </View>
       </View>
     );
   }
@@ -174,78 +171,100 @@ function TripDetails({ id, userId }: { id: string; userId: string }) {
   const hub = ends.from.cluster === 'VIT' ? ends.to : ends.from;
   const byAir = places.find((p) => p.cluster_key === hub.cluster)?.kind === 'airport';
   const each = fare && perPerson(...fare, taken + (approved ? 0 : 1));
-  const shortHub = (name: string) => name.replace('Railway Station', 'Stn');
+  const action = canSettle(trip, me) ? (
+    <Button label={trip.status === 'settled' ? 'View the split' : 'Settle up'} icon="arrow" onPress={() => router.push({ pathname: '/settle/[id]', params: { id } })} />
+  ) : !isLive(trip) ? (
+    trip.merged_into && <Button label="View the merged trip" icon="arrow" onPress={() => router.replace({ pathname: '/trip/[id]', params: { id: trip.merged_into! } })} />
+  ) : onTrip ? (
+    <Button
+      label={host ? 'Cancel trip' : me.status === 'pending' ? 'Pending approval' : 'Leave trip'}
+      look={me.status === 'pending' ? 'yellow' : 'plain'}
+      onPress={() => setSheet('leave')}
+    />
+  ) : free > 0 ? (
+    <Button label="Request to join" icon="arrow" onPress={() => setSheet('join')} />
+  ) : (
+    <Button label="Trip full" disabled />
+  );
 
   return (
     <View style={styles.screen}>
-      {header(<Badge {...badge} />)}
+      <ScreenHeader back title="Trip details">
+        <Badge {...badge} />
+      </ScreenHeader>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.map}>
           <JourneyMap ends={ends} when={leave} />
         </View>
 
-        <View style={[styles.card, styles.when]}>
-          <Text style={styles.strong}>
-            {shortTime(leave)} · {weekday(leave)}
+        <View style={styles.card}>
+          <Text style={text.heading}>
+            {shortTime(leave)}, {weekday(leave)}
           </Text>
-          <Text style={styles.route}>
-            Pickup: {ends.from.point ? `VIT ${ends.from.name}` : shortHub(ends.from.name)} → {ends.to.point ? `VIT ${ends.to.name}` : shortHub(ends.to.name)}
+          <Text style={text.body}>
+            {stopName(ends.from)} → {stopName(ends.to)}
           </Text>
         </View>
 
         <View style={[styles.card, styles.fare]}>
-          <View style={styles.bar} />
-          <Text style={styles.small}>Fair fare</Text>
-          <Text style={styles.price}>{each ? `${rupees(...each)} / person` : 'Not worked out yet'}</Text>
-          <Text style={styles.small}>{fare ? `Est. ${rupees(...fare)} total · Updates when people join` : 'Check again in a minute'}</Text>
+          <Text style={styles.fareText}>Fair fare per person</Text>
+          <Text style={text.heading}>{each ? rupees(...each) : 'Not worked out yet'}</Text>
+          <Text style={styles.fareText}>{fare ? `${rupees(...fare)} in all. Updates when people join.` : 'Check again in a minute.'}</Text>
         </View>
 
-        <Text accessibilityRole="header" style={styles.heading}>
-          Members ({taken}/{trip.seats_total})
-        </Text>
-        <View style={styles.people}>
-          {people.map((p) => {
-            const label = `${firstName(p.name)}${p.role === 'host' ? '(Host)' : ''}${p.seats > 1 ? ` ×${p.seats}` : ''}`;
-            const open = p.contact && p.contact.user_id !== userId ? () => setSheet(p) : undefined;
-            return (
-              <Pressable key={p.key} accessibilityRole={open ? 'button' : undefined} disabled={!open} style={styles.person} onPress={open}>
-                <Avatar name={p.name} size={44} color={p.role === 'host' ? colors.orange : '#64748b'} />
-                <Text numberOfLines={1} style={styles.personName}>
-                  {label}
-                </Text>
-              </Pressable>
-            );
-          })}
-          {free > 0 && (
-            <View style={styles.person}>
-              <View style={styles.open}>
-                <Text allowFontScaling={false} style={styles.openText}>
-                  +{free}
-                </Text>
-              </View>
-              <Text style={styles.personName}>Open</Text>
-            </View>
-          )}
-        </View>
-        <Text style={styles.lock}>{approved ? (people.length > 1 ? 'Tap a rider to see their number' : 'Riders show up here when they join') : '🔒 Phone numbers visible after approval'}</Text>
-
-        <View style={[styles.card, styles.updates]}>
-          <Text accessibilityRole="header" style={styles.updatesTitle}>
-            Live Updates
+        <View style={styles.card}>
+          <Text accessibilityRole="header" style={text.heading}>
+            Riders ({taken}/{trip.seats_total})
           </Text>
-          {!approved && updates.length === 0 ? (
-            <Text style={[styles.small, styles.nothing]}>Visible after approval</Text>
-          ) : updates.length === 0 ? (
-            <Text style={[styles.small, styles.nothing]}>Nothing new. Delays and changes show up here.</Text>
-          ) : (
-            <View>
-              <View style={styles.thread} />
-              {updates.map((u) => (
-                <View key={u.at.getTime() + u.text} style={styles.update}>
-                  <View style={[styles.dot, { backgroundColor: u.urgent ? '#a8382b' : colors.orange }]} />
-                  <Text style={styles.updateText}>
-                    {dayLabel(u.at) === 'Today' ? timeLabel(u.at) : dayLabel(u.at)} — {u.text}
+          <View style={styles.people}>
+            {people.map((p) => {
+              const open = p.contact && p.contact.user_id !== userId ? () => setSheet(p) : undefined;
+              return (
+                <Pressable key={p.key} accessibilityRole={open ? 'button' : undefined} disabled={!open} style={styles.person} onPress={open}>
+                  <Avatar name={p.name} host={p.role === 'host'} />
+                  <Text numberOfLines={1} style={styles.personName}>
+                    {firstName(p.name)}
+                    {p.seats > 1 && ` ×${p.seats}`}
                   </Text>
+                  {p.role === 'host' && <Text style={styles.host}>Host</Text>}
+                </Pressable>
+              );
+            })}
+            {free > 0 && (
+              <View style={styles.person}>
+                <View style={styles.open}>
+                  <Text allowFontScaling={false} style={styles.openText}>
+                    +{free}
+                  </Text>
+                </View>
+                <Text style={styles.personName}>Open</Text>
+              </View>
+            )}
+          </View>
+          <View style={styles.hint}>
+            <Icon name={approved ? 'phone' : 'lock'} size={14} color={colors.muted} />
+            <Text style={[text.body, styles.grow]}>
+              {approved ? (people.length > 1 ? 'Tap a rider to see their number' : 'Riders show up here when they join') : 'Phone numbers show after approval'}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.card}>
+          <Text accessibilityRole="header" style={text.heading}>
+            Live updates
+          </Text>
+          {updates.length === 0 ? (
+            <Text style={text.body}>{approved ? 'Nothing new. Delays and changes show up here.' : 'Visible after approval'}</Text>
+          ) : (
+            <View style={styles.updates}>
+              {updates.map((u, i) => (
+                <View key={u.at.getTime() + u.text} style={styles.update}>
+                  {i < updates.length - 1 && <View style={styles.thread} />}
+                  <View style={[styles.dot, { backgroundColor: u.urgent ? colors.rust : colors.orange }]} />
+                  <View style={styles.grow}>
+                    <Text style={styles.updateText}>{u.text}</Text>
+                    <Text style={styles.updateTime}>{dayLabel(u.at) === 'Today' ? timeLabel(u.at) : dayLabel(u.at)}</Text>
+                  </View>
                 </View>
               ))}
             </View>
@@ -253,23 +272,7 @@ function TripDetails({ id, userId }: { id: string; userId: string }) {
         </View>
       </ScrollView>
 
-      <View style={[styles.bottom, { paddingBottom: Math.max(bottom + 8, 40) }]}>
-        {canSettle(trip, me) ? (
-          <Button label={trip.status === 'settled' ? 'View Settle Up →' : 'Settle Up →'} onPress={() => router.push({ pathname: '/settle/[id]', params: { id } })} />
-        ) : !isLive(trip) ? (
-          trip.merged_into && <Button label="View the merged trip →" onPress={() => router.replace({ pathname: '/trip/[id]', params: { id: trip.merged_into! } })} />
-        ) : onTrip ? (
-          <Button
-            label={host ? 'Cancel Trip' : me.status === 'pending' ? 'Pending Approval' : 'Leave Trip'}
-            look={me.status === 'pending' ? 'yellow' : 'plain'}
-            onPress={() => setSheet('leave')}
-          />
-        ) : free > 0 ? (
-          <Button label="Request to Join" onPress={() => setSheet('join')} />
-        ) : (
-          <Button label="Trip Full" disabled />
-        )}
-      </View>
+      {action && <View style={[styles.footer, { paddingBottom: bottom + 10 }]}>{action}</View>}
 
       <JoinSheet
         open={sheet === 'join'}
@@ -299,15 +302,15 @@ function TripDetails({ id, userId }: { id: string; userId: string }) {
 }
 
 const LEAVING = {
-  cancel: { title: 'Cancel this trip?', text: 'Everyone on it is told, and it can’t be undone.', yes: 'Cancel Trip', no: 'Keep it' },
-  leave: { title: 'Leave this trip?', text: 'Your seat opens up for someone else.', yes: 'Leave Trip', no: 'Stay' },
+  cancel: { title: 'Cancel this trip?', text: 'Everyone on it is told, and it can’t be undone.', yes: 'Cancel trip', no: 'Keep it' },
+  leave: { title: 'Leave this trip?', text: 'Your seat opens up for someone else.', yes: 'Leave trip', no: 'Stay' },
   withdraw: { title: 'Waiting for the host', text: 'You’ll get an alert as soon as they answer.', yes: 'Cancel my request', no: 'Keep waiting' },
 };
 
 function LeaveSheet({ open, tripId, kind, onClose, onDone }: { open: boolean; tripId: string; kind: keyof typeof LEAVING; onClose: () => void; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const { title, text, yes, no } = LEAVING[kind];
+  const { title, text: about, yes, no } = LEAVING[kind];
 
   async function go() {
     setBusy(true);
@@ -318,13 +321,10 @@ function LeaveSheet({ open, tripId, kind, onClose, onDone }: { open: boolean; tr
   }
 
   return (
-    <Sheet open={open} onClose={onClose}>
-      <Text accessibilityRole="header" style={styles.sheetTitle}>
-        {title}
-      </Text>
-      <Text style={styles.sheetText}>{text}</Text>
+    <Sheet title={title} open={open} onClose={onClose}>
+      <Text style={text.body}>{about}</Text>
       {error !== '' && (
-        <Text accessibilityLiveRegion="polite" style={[styles.sheetText, { color: '#a8382b' }]}>
+        <Text accessibilityLiveRegion="polite" style={text.error}>
           {error}
         </Text>
       )}
@@ -337,52 +337,40 @@ function LeaveSheet({ open, tripId, kind, onClose, onDone }: { open: boolean; tr
 function RiderSheet({ person, onClose }: { person: Person | null; onClose: () => void }) {
   const phone = person?.contact?.phone;
   return (
-    <Sheet open={person !== null} onClose={onClose}>
-      <Text accessibilityRole="header" style={styles.sheetTitle}>
-        {person?.name}
-      </Text>
-      <Text style={styles.sheetText}>{phone ? formatPhone(phone) : 'No phone number added yet.'}</Text>
-      {phone && <Button label="Call" style={styles.sheetButton} onPress={() => Linking.openURL(`tel:${phone}`)} />}
+    <Sheet title={person?.name ?? ''} open={person !== null} onClose={onClose}>
+      <Text style={text.body}>{phone ? formatPhone(phone) : 'No phone number added yet.'}</Text>
+      {phone && <Button label="Call" icon="phone" iconFirst style={styles.sheetButton} onPress={() => Linking.openURL(`tel:${phone}`)} />}
     </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#faf9f6' },
-  content: { paddingBottom: 20 },
-  map: { height: 200, marginHorizontal: 17, marginBottom: 16, borderRadius: 16, overflow: 'hidden' },
-  card: { marginHorizontal: 16, paddingLeft: 21, paddingRight: 14, borderWidth: 1, borderColor: '#e4e4e7', borderRadius: 16, backgroundColor: colors.white },
-  loading: { marginBottom: 18, borderWidth: 0, backgroundColor: '#ecebe6' },
-  note: { paddingVertical: 24, alignItems: 'center' },
-  noteButton: { alignSelf: 'stretch', marginTop: 16 },
-  strong: { fontFamily: fonts.interBold, fontSize: 16, lineHeight: 20, color: '#000000' },
-  small: { fontFamily: fonts.inter, fontSize: 12, lineHeight: 16, color: '#64748b' },
+  screen: { flex: 1, backgroundColor: colors.paper },
+  grow: { flex: 1 },
+  content: { gap: 10, paddingHorizontal: 18, paddingBottom: 18 },
+  loadingList: { gap: 10 },
+  loading: { borderRadius: 20, backgroundColor: colors.divider },
+  map: { height: 200 },
+  card,
 
-  when: { minHeight: 70, marginBottom: 18, paddingTop: 11, paddingBottom: 14 },
-  route: { marginTop: 3, fontFamily: fonts.inter, fontSize: 13, lineHeight: 17, color: '#64748b' },
+  fare: { borderColor: colors.tileEdge, backgroundColor: colors.tile },
+  fareText: { ...text.body, color: colors.slate },
 
-  fare: { minHeight: 85, paddingTop: 9, paddingBottom: 8 },
-  bar: { position: 'absolute', top: 11, bottom: 12, left: -2, width: 5, borderRadius: 3.2, backgroundColor: colors.orange },
-  price: { marginTop: 3, marginBottom: 4, fontFamily: fonts.interBold, fontSize: 20, lineHeight: 25, color: '#0b0d12' },
+  people: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12, marginTop: 12 },
+  person: { width: '25%', alignItems: 'center' },
+  personName: { marginTop: 6, maxWidth: '96%', fontFamily: fonts.medium, fontSize: 14, lineHeight: 18, color: colors.ink },
+  host: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 17, color: colors.tintInk },
+  open: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.muted, borderRadius: 22 },
+  openText: { fontFamily: fonts.bold, fontSize: 14, color: colors.muted },
+  hint: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderColor: colors.divider },
 
-  heading: { marginTop: 30, marginLeft: 17, fontFamily: fonts.interBold, fontSize: 14, lineHeight: 17, color: '#0b0d12' },
-  people: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 17, marginHorizontal: -2 },
-  person: { width: '25%', marginBottom: 10, alignItems: 'center' },
-  personName: { marginTop: 4, maxWidth: '96%', fontFamily: fonts.inter, fontSize: 12, lineHeight: 15, color: '#000000' },
-  open: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#94a3b8', borderRadius: 22 },
-  openText: { fontFamily: fonts.interBold, fontSize: 14, color: '#64748b' },
-  lock: { marginLeft: 14, fontFamily: fonts.inter, fontSize: 11, lineHeight: 14, color: '#64748b' },
+  updates: { marginTop: 12 },
+  update: { flexDirection: 'row', gap: 12, paddingBottom: 12 },
+  thread: { position: 'absolute', top: 10, bottom: -5, left: 4.5, width: 1, backgroundColor: colors.line },
+  dot: { width: 10, height: 10, marginTop: 5, borderRadius: 5 },
+  updateText: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 20, color: colors.ink },
+  updateTime: { ...text.body, fontSize: 13, lineHeight: 18 },
 
-  updates: { minHeight: 110, marginTop: 18, paddingLeft: 9, paddingTop: 14, paddingBottom: 12 },
-  updatesTitle: { marginBottom: 4, fontFamily: fonts.interBold, fontSize: 14, lineHeight: 17, color: '#000000' },
-  nothing: { marginTop: 8 },
-  thread: { position: 'absolute', top: -2, bottom: -4, left: 16, width: 1, backgroundColor: '#94a3b8' },
-  update: { flexDirection: 'row', marginBottom: 6 },
-  dot: { width: 10, height: 10, marginTop: 4, marginLeft: 11, marginRight: 10, borderRadius: 5 },
-  updateText: { flex: 1, fontFamily: fonts.inter, fontSize: 12, lineHeight: 15, color: '#000000' },
-
-  bottom: { paddingTop: 10, paddingHorizontal: 16 },
-  sheetTitle: { fontFamily: fonts.interBold, fontSize: 18, lineHeight: 22, color: '#0b0d12' },
-  sheetText: { marginTop: 6, fontFamily: fonts.inter, fontSize: 14, lineHeight: 20, color: '#64748b' },
-  sheetButton: { marginTop: 14 },
+  footer,
+  sheetButton: { marginTop: 12 },
 });

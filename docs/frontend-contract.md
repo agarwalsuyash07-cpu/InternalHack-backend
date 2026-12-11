@@ -83,7 +83,8 @@ Errors come back as `error.message = "CODE: human message"` and `error.hint = "C
 | `respond_merge` | `p_proposal_id, p_accept bool` (either host) | `pending` (waiting for the other host), `merged`, `declined` or `invalid` (the trips changed and no longer fit) | `PROPOSAL_NOT_FOUND, NOT_HOST, PROPOSAL_CLOSED` |
 | `trip_day_counts` | `p_route_key=null` (e.g. `'VIT->MAA'`), `p_days=14` (1–31) | rows `{day, trips, riders, route_trips, route_riders, is_peak}` from today (IST) | (none) |
 
-Any RPC can also return `UNAUTHENTICATED`.
+Any RPC can also return `UNAUTHENTICATED`. `create_trip` (10 an hour), `request_join` and `register_push_token` (20 an hour
+each) can return `RATE_LIMITED`; `respond_merge` can too when it moves you onto the other trip.
 
 **`create_trip` payload**
 ```jsonc
@@ -161,7 +162,7 @@ The full schema is the worker's OpenAPI at `GET /openapi.json` (Swagger UI at `/
     "score": 12.5, "origin_distance_m": 350 } ] }
 ```
 
-### `POST /estimate` (rate limit 60/min per user)
+### `POST /estimate` (rate limit 60/min and 200/day per user)
 ```jsonc
 // request
 { "origin": {...}, "destination": {...}, "date": "2026-12-10", "time": "2026-12-10T08:10:00Z",
@@ -175,25 +176,6 @@ The full schema is the worker's OpenAPI at `GET /openapi.json` (Swagger UI at `/
 For `to_hub`, `time` is the train/flight departure and `leave_at` is the suggested time to leave. For `from_hub`, `time` is
 the arrival and `leave_at` is the pickup time.
 
-### `POST /parse-trip` (rate limit 10/min per user)
-```jsonc
-// request
-{ "text": "Need a cab from VIT to Chennai airport on 12 Dec, flight 6E 2341 at 9:30am, 2 bags" }
-// 200: a complete draft to prefill the create-trip form (keys match create_trip's payload)
-{ "draft": { "direction": "to_hub", "origin_place_id": "...", "origin_label": "VIT Vellore (Main Gate)",
-             "dest_place_id": "...", "dest_label": "Chennai Airport", "travel_date": "2026-12-12", "time": "09:30",
-             "travel_type": "flight", "travel_no": "6E 2341", "scheduled_time": "2026-12-12T09:30:00+05:30",
-             "seats": null, "bags": 2, "vehicle": null, "gender_pref": null },
-  "missing": [] }
-// 422 (couldn't read everything): same draft shape with nulls for what wasn't understood → prefill and show the form
-{ "detail": "Some details are missing.", "draft": { ... }, "missing": ["travel_date", "time"] }
-// If the LLM call itself failed, detail is "Couldn't read that; please check the form." and draft comes from the
-// built-in rule-based parser. Handle both the same way.
-// `time` is the train/flight time when one is given, otherwise when they want to leave (IST). You still pick the
-// window (window_start/window_end) in the form. null seats/bags/vehicle/gender_pref = use the form defaults.
-// 429: rate limited
-```
-
 ### `POST /watches` (rate limit 20/min per user)
 Same request body as `/search`. Saves it as a route watch: the user gets a `route_match` alert for each new trip that
 `/search` would show them, until the date passes, they delete the watch, or they hold a seat or request on a trip to
@@ -204,8 +186,8 @@ active watches.
 `GET /health` (no auth) and `GET /health/deep` (no auth): DB, queue depth, last monitor run, API usage.
 
 ### Errors
-`401` invalid or missing token. `422` validation error (FastAPI format, `detail[]`), except `/parse-trip`, whose 422
-carries a partial `draft` (see above). `429` rate limited: wait for the `Retry-After` seconds (60).
+`401` invalid or missing token. `422` validation error (FastAPI format, `detail[]`). `429` rate limited: wait for
+the `Retry-After` seconds.
 
 ---
 

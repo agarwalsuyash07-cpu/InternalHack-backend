@@ -6,7 +6,7 @@ import { Button } from '@/components/Button';
 import { Sheet } from '@/components/Sheet';
 import { supabase } from '@/lib/supabase';
 import { type MemberRow, rpcError, shortTime } from '@/lib/trips';
-import { fonts } from '@/theme';
+import { colors, text } from '@/theme';
 
 export type JoinRequest = { member: MemberRow; name: string; trip: string };
 type Props = { open: boolean; requests: JoinRequest[]; onClose: () => void; onAnswered: () => Promise<void> };
@@ -30,29 +30,26 @@ export function ReviewSheet({ open, requests, onClose, onAnswered }: Props) {
   }
 
   return (
-    <Sheet open={open} onClose={onClose}>
-      <Text accessibilityRole="header" style={styles.title}>
-        Pending Requests
-      </Text>
+    <Sheet title="Pending requests" open={open} onClose={onClose}>
       {error !== '' && (
-        <Text accessibilityLiveRegion="polite" style={styles.error}>
+        <Text accessibilityLiveRegion="polite" style={text.error}>
           {error}
         </Text>
       )}
       <ScrollView style={styles.list}>
-        {requests.map(({ member, name, trip }) => (
-          <View key={member.id} style={styles.request}>
+        {requests.map(({ member, name, trip }, i) => (
+          <View key={member.id} style={[styles.request, i > 0 && styles.line]}>
             <View style={styles.person}>
-              <Avatar name={name} size={44} color="#64748b" />
+              <Avatar name={name} />
               <View style={styles.grow}>
-                <Text style={styles.name}>{name}</Text>
-                <Text style={styles.small}>{trip}</Text>
-                <Text style={styles.small}>{details(member)}</Text>
+                <Text style={text.strong}>{name}</Text>
+                <Text style={text.body}>{trip}</Text>
+                <Text style={text.body}>{details(member)}</Text>
               </View>
             </View>
             <View style={styles.buttons}>
-              <Button label="Decline" look="plain" disabled={busy !== null} busy={busy === `${member.id}false`} style={styles.button} onPress={() => answer(member.id, false)} />
-              <Button label="Approve" disabled={busy !== null} busy={busy === `${member.id}true`} style={styles.button} onPress={() => answer(member.id, true)} />
+              <Button label="Decline" look="plain" disabled={busy !== null} busy={busy === `${member.id}false`} style={styles.grow} onPress={() => answer(member.id, false)} />
+              <Button label="Approve" disabled={busy !== null} busy={busy === `${member.id}true`} style={styles.grow} onPress={() => answer(member.id, true)} />
             </View>
           </View>
         ))}
@@ -63,13 +60,9 @@ export function ReviewSheet({ open, requests, onClose, onAnswered }: Props) {
 
 const styles = StyleSheet.create({
   grow: { flex: 1 },
-  title: { fontFamily: fonts.interBold, fontSize: 18, lineHeight: 22, color: '#0b0d12' },
-  error: { marginTop: 8, fontFamily: fonts.inter, fontSize: 13, lineHeight: 18, color: '#a8382b' },
   list: { flexGrow: 0 },
-  request: { paddingVertical: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: '#e4e4e7' },
+  request: { paddingVertical: 14 },
+  line: { borderTopWidth: 1, borderColor: colors.divider },
   person: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  name: { fontFamily: fonts.interBold, fontSize: 14, lineHeight: 18, color: '#0b0d12' },
-  small: { fontFamily: fonts.inter, fontSize: 12, lineHeight: 17, color: '#64748b' },
   buttons: { flexDirection: 'row', gap: 10, marginTop: 12 },
-  button: { flex: 1, minHeight: 44, borderRadius: 12 },
 });

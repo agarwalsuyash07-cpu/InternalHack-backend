@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { decodePolyline, directionsUrl, regionFor } from './route.ts';
+import { decodePolyline, directionsUrl, driveLabel, regionFor } from './route.ts';
 
 const vit = { latitude: 12.9692, longitude: 79.1559 };
 const chennai = { latitude: 12.9941, longitude: 80.1709 };
@@ -23,6 +23,13 @@ test('regionFor leaves room around every point', () => {
   }
   // One point alone is still a map you can read, not an endless zoom.
   assert.ok(regionFor([vit]).longitudeDelta >= 0.01);
+});
+
+test('driveLabel reads like a person would say it', () => {
+  assert.equal(driveLabel(20), '1 min drive');
+  assert.equal(driveLabel(1080), '18 min drive');
+  assert.equal(driveLabel(7200), '2 h drive');
+  assert.equal(driveLabel(8700), '2 h 25 min drive');
 });
 
 test('directionsUrl opens each phone’s own maps app', () => {

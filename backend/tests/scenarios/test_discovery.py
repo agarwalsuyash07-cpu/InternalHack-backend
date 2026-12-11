@@ -112,6 +112,47 @@ async def test_estimate_returns_the_route_line_for_the_map(env, api, monkeypatch
     assert r.json()["polyline"] == "_p~iF~ps|U"
 
 
+class IdlePool:
+    """A routes client that notes whether any database connection was in use while it was asked."""
+
+    def __init__(self, pool):
+        self.pool, self.busy = pool, []
+
+    async def compute(self, *_args):
+        self.busy.append(self.pool.get_size() - self.pool.get_idle_size())
+        return RouteResult(5000, 600, "line", False)
+
+
+async def test_no_db_connection_is_held_while_the_route_is_looked_up(env, api, monkeypatch):
+    from app.agent import runner
+    from app.api import estimate
+    from app.services import estimator
+
+    routes = IdlePool(env.pool)
+    monkeypatch.setattr(estimate, "get_pool", lambda: env.pool)
+    for module in (estimate, runner):
+        monkeypatch.setattr(module, "get_routes_client", lambda *_: routes)
+    monkeypatch.setattr(estimator, "_cache", {})
+    r = await api.post("/estimate", json=watch_body() | {"direction": "to_hub"})
+    assert r.status_code == 200 and routes.busy == [0]
+    trip = await env.from_hub_trip(await env.user(), ist(6), ist(7))  # another hour, so not the cached answer
+    await runner.run_agent(env.pool, trip, "trip_created")
+    assert routes.busy == [0, 0]
+    assert await env.pool.fetchval("select est_duration_s from public.trips where id = $1", trip) == 600
+
+
+async def test_deep_health_is_not_a_query_per_request(env, api, monkeypatch):
+    from app.api import health
+
+    monkeypatch.setattr(health, "get_pool", lambda: env.pool)
+    monkeypatch.setattr(health, "_deep", None)
+    assert (await api.get("/health/deep")).json()["queue_depth"] == 0
+    await env.from_hub_trip(await env.user())  # queues a job
+    assert (await api.get("/health/deep")).json()["queue_depth"] == 0
+    monkeypatch.setattr(health, "_deep", None)
+    assert (await api.get("/health/deep")).json()["queue_depth"] == 1
+
+
 async def test_notification_switches_stop_the_push_but_keep_the_alert(env):
     host, rider = await env.user(), await env.user()
     trip = await env.from_hub_trip(host, auto=False)

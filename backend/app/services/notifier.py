@@ -1,13 +1,10 @@
 """notify / push_receipts jobs: alerts row per user (deduped) + best-effort Expo push to all their devices."""
 
-import asyncio
 import logging
 
 import asyncpg
 
 from app.clients.expo_push import get_push_client
-from app.clients.llm import TIMEOUT_S, get_llm
-from app.config import get_settings
 from app.templates.messages import render
 
 log = logging.getLogger("notifier")
@@ -38,16 +35,6 @@ async def _enrich(conn: asyncpg.Connection, trip_id, params: dict) -> dict:
     return p
 
 
-async def _maybe_rewrite(title: str, body: str) -> str:
-    if not get_settings().llm_rewrite:
-        return body
-    try:
-        return await asyncio.wait_for(get_llm().rewrite(title, body), TIMEOUT_S + 1) or body
-    except Exception as e:  # noqa: BLE001 - template is always the fallback
-        log.warning("llm rewrite fallback", extra={"data": {"error": type(e).__name__}})
-        return body
-
-
 async def _delete_tokens(pool: asyncpg.Pool, tokens: list[str]) -> None:
     if tokens:
         await pool.execute("delete from public.push_tokens where expo_token = any($1::text[])", tokens)
@@ -60,7 +47,6 @@ async def handle_notify(pool: asyncpg.Pool, job: dict) -> None:
     async with pool.acquire() as conn:
         params = await _enrich(conn, trip_id, p.get("params") or {})
         title, body = render(type_, params)
-        body = await _maybe_rewrite(title, body)
         new = await conn.fetch(INSERT_ALERTS, p.get("user_ids") or [], trip_id, type_, title, body, key)
         if not new:
             return  # every user already has this alert: re-run, no second push

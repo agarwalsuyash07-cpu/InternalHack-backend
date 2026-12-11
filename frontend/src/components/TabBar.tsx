@@ -8,9 +8,9 @@ import { colors, fonts } from '@/theme';
 
 const TABS = {
   home: { label: 'Home', icon: 'home' },
-  trips: { label: 'My trips', icon: 'car' },
+  trips: { label: 'My Trips', icon: 'trips' },
   alerts: { label: 'Alerts', icon: 'bell' },
-  settings: { label: 'Settings', icon: 'gear' },
+  settings: { label: 'Settings', icon: 'settings' },
 } as const;
 
 export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
@@ -18,12 +18,11 @@ export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
   const unread = useAlerts().alerts?.some((a) => !a.read);
   const current = state.routes[state.index].name;
   return (
-    <View style={[styles.bar, { paddingBottom: Math.max(bottom, 14) }]}>
-      {current !== 'home' && <View style={styles.line} />}
+    <View style={[styles.bar, { paddingBottom: Math.max(bottom, 4) }]}>
       {state.routes.map(({ key, name }) => {
         const { label, icon } = TABS[name as keyof typeof TABS];
         const active = name === current;
-        const color = active ? colors.brown : colors.muted;
+        const color = active ? colors.tintInk : colors.muted;
         const dot = name === 'alerts' && unread;
         return (
           <Pressable
@@ -33,11 +32,11 @@ export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
             accessibilityState={{ selected: active }}
             style={styles.tab}
             onPress={() => navigateToTab(key)}>
-            <View>
-              <Icon name={icon} size={20} color={color} />
+            <View style={[styles.pill, active && styles.pillActive]}>
+              <Icon name={icon} size={19} color={color} />
               {dot && <View style={styles.dot} />}
             </View>
-            <Text maxFontSizeMultiplier={1.2} style={[styles.label, { color }]}>
+            <Text maxFontSizeMultiplier={1.2} style={[styles.label, active && styles.labelActive, { color }]}>
               {label}
             </Text>
           </Pressable>
@@ -48,9 +47,11 @@ export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', paddingLeft: 2, paddingRight: 16, backgroundColor: colors.white },
-  line: { position: 'absolute', top: 0, left: 19, right: 31, height: 1, backgroundColor: colors.line },
-  dot: { position: 'absolute', top: -1, right: -3, width: 9, height: 9, borderWidth: 1, borderColor: colors.white, borderRadius: 5, backgroundColor: colors.orange },
-  tab: { flex: 1, alignItems: 'center', paddingTop: 11 },
-  label: { fontFamily: fonts.semibold, fontSize: 12, lineHeight: 15, letterSpacing: 0.48 },
+  bar: { flexDirection: 'row', paddingTop: 4, paddingHorizontal: 8, borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.white },
+  tab: { flex: 1, minHeight: 54, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  pill: { width: 40, height: 24, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
+  pillActive: { backgroundColor: colors.tint },
+  dot: { position: 'absolute', top: 0, right: 8, width: 10, height: 10, borderWidth: 1.5, borderColor: colors.white, borderRadius: 5, backgroundColor: colors.rust },
+  label: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 18 },
+  labelActive: { fontFamily: fonts.bold },
 });

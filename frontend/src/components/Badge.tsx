@@ -1,13 +1,13 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { Tone } from '@/lib/trips';
-import { fonts } from '@/theme';
+import { colors, fonts } from '@/theme';
 
-export const TONES: Record<Tone, { backgroundColor: string; color: string }> = {
-  green: { backgroundColor: '#d9e6dc', color: '#4a6b53' },
-  yellow: { backgroundColor: '#fef3c7', color: '#b45309' },
-  red: { backgroundColor: '#f5dfdc', color: '#a8382b' },
-  grey: { backgroundColor: '#e2e8f0', color: '#64748b' },
+const TONES: Record<Tone, { backgroundColor: string; color: string }> = {
+  green: { backgroundColor: colors.greenTint, color: colors.green },
+  yellow: { backgroundColor: colors.amberTint, color: colors.amber },
+  red: { backgroundColor: colors.rustTint, color: colors.rust },
+  grey: { backgroundColor: colors.divider, color: colors.slate },
 };
 
 export function Badge({ label, tone }: { label: string; tone: Tone }) {
@@ -22,6 +22,6 @@ export function Badge({ label, tone }: { label: string; tone: Tone }) {
 }
 
 const styles = StyleSheet.create({
-  badge: { minWidth: 80, height: 26, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', borderRadius: 20 },
-  text: { fontFamily: fonts.interMedium, fontSize: 12 },
+  badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
+  text: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 18 },
 });

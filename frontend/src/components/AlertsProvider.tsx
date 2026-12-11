@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSession } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import { useLive } from '@/lib/use-live';
-import { colors, fonts } from '@/theme';
+import { card, text } from '@/theme';
 import type { Tables } from '../../../types/database';
 
 export type Alert = Tables<'alerts'>;
@@ -90,10 +90,10 @@ function Live({ userId, children }: { userId: string; children: ReactNode }) {
               setBanner(null);
               if (href) router.push(href);
             }}>
-            <Text numberOfLines={1} style={styles.title}>
+            <Text numberOfLines={1} style={text.strong}>
               {banner.title}
             </Text>
-            <Text numberOfLines={2} style={styles.body}>
+            <Text numberOfLines={2} style={text.body}>
               {banner.body}
             </Text>
           </Pressable>
@@ -104,8 +104,6 @@ function Live({ userId, children }: { userId: string; children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
-  holder: { position: 'absolute', left: 12, right: 12, zIndex: 10 },
-  banner: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 16, backgroundColor: '#0b0d12', boxShadow: '0px 6px 16px #00000033' },
-  title: { fontFamily: fonts.interBold, fontSize: 13, lineHeight: 17, color: colors.white },
-  body: { marginTop: 2, fontFamily: fonts.inter, fontSize: 12, lineHeight: 16, color: '#cbd5e1' },
+  holder: { position: 'absolute', left: 18, right: 18, zIndex: 10 },
+  banner: { ...card, boxShadow: '0px 6px 20px #42321c2e' },
 });

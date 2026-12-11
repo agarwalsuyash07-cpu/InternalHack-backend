@@ -1,20 +1,23 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
+import { Chip } from '@/components/Chip';
+import { Field, fieldText } from '@/components/Field';
 import { Icon } from '@/components/Icon';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { Stepper } from '@/components/Stepper';
 import { WhenPicker } from '@/components/WhenPicker';
 import { useSession } from '@/lib/auth';
-import { dateLabel, isoDate, readRequest, type RideRequest, type Stop, timeLabel } from '@/lib/journey';
+import { isoDate, readRequest, type RideRequest, stopName, timeLabel } from '@/lib/journey';
 import { placeOf, usePlaces } from '@/lib/places';
 import { rupees } from '@/lib/results';
 import { supabase } from '@/lib/supabase';
-import { type Cab, CABS, fitCab, hostWindow, nearestTime, OFFLINE, perPerson, rpcError, shortTime } from '@/lib/trips';
+import { type Cab, CABS, fitCab, hostWindow, nearestTime, OFFLINE, perPerson, rpcError, shortTime, weekday } from '@/lib/trips';
 import { callWorker } from '@/lib/worker';
-import { colors, fonts } from '@/theme';
+import { card, colors, fonts, footer, text } from '@/theme';
 
 type Estimate = { leave_at: string; fare_low: number; fare_high: number };
 const CAB_KEYS = Object.keys(CABS) as Cab[];
@@ -29,7 +32,7 @@ export default function HostScreen() {
 }
 
 function HostForm({ request, userId }: { request: RideRequest; userId: string }) {
-  const { top, bottom } = useSafeAreaInsets();
+  const { bottom } = useSafeAreaInsets();
   const { ends, flex } = request;
   const places = usePlaces(request);
   const from = placeOf(places, ends.from);
@@ -37,6 +40,7 @@ function HostForm({ request, userId }: { request: RideRequest; userId: string })
   const toHub = ends.from.cluster === 'VIT';
   const hub = toHub ? to : from;
   const vehicle = hub?.kind === 'airport' ? 'flight' : 'train';
+  const Vehicle = vehicle === 'flight' ? 'Flight' : 'Train';
 
   const [departure, setDeparture] = useState(request.when);
   const [number, setNumber] = useState('');
@@ -131,145 +135,136 @@ function HostForm({ request, userId }: { request: RideRequest; userId: string })
 
   return (
     <View style={styles.screen}>
-      <View style={[styles.header, { paddingTop: Math.max(top + 4, 47) }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={12} style={styles.back} onPress={() => router.back()}>
-          <View style={{ transform: [{ rotate: '90deg' }] }}>
-            <Icon name="arrowDown" size={25.5} color="#000000" />
-          </View>
-        </Pressable>
-        <View>
-          <Text accessibilityRole="header" style={styles.title}>
-            Host a trip
-          </Text>
-          <Text style={styles.subtitle}>Share your ride and split the fare</Text>
-        </View>
-      </View>
+      <ScreenHeader back title="Host a trip" subtitle="Share your ride and split the fare" />
 
       <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-        <View style={styles.journey}>
-          <View style={styles.stops}>
-            <View style={styles.pins}>
-              <Icon name="pinPlain" size={16} color="#e87a24" />
-              <View style={styles.dots} />
-              <Icon name="pinPlain" size={16} color="#c84b31" />
-            </View>
-            <View>
-              <Text style={styles.caption}>FROM</Text>
-              <Text style={styles.stop}>{stopName(ends.from)}</Text>
-              <Text style={[styles.caption, { marginTop: 10 }]}>TO</Text>
-              <Text style={styles.stop}>{stopName(ends.to)}</Text>
-            </View>
-          </View>
-          <View style={styles.line} />
-          <View style={styles.dateRow}>
-            <Icon name="calendar" size={20.5} color={colors.muted} />
-            <Text style={styles.date}>DATE: {dateLabel(departure)}</Text>
+        <View style={styles.card}>
+          <View style={styles.row}>
+            <Text accessibilityRole="header" style={styles.heading}>
+              Your journey
+            </Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Change journey" hitSlop={12} onPress={() => router.navigate('/home')}>
-              <Text style={styles.change}>Change</Text>
+              <Text style={styles.link}>Change</Text>
             </Pressable>
           </View>
+          <View style={styles.stop}>
+            <Icon name="pin" size={19} color={colors.orange} />
+            <Text style={styles.stopText}>{stopName(ends.from)}</Text>
+          </View>
+          <View style={styles.stop}>
+            <Icon name="pin" size={19} color={colors.rust} />
+            <Text style={styles.stopText}>{stopName(ends.to)}</Text>
+          </View>
+          <View style={styles.stop}>
+            <Icon name="calendar" size={19} color={colors.muted} />
+            <Text style={styles.stopText}>{weekday(departure)}</Text>
+          </View>
         </View>
 
-        <Text style={[styles.section, { fontFamily: fonts.heading, marginTop: 12 }]}>DEPARTURE TIME & TRANSIT</Text>
-        <Field icon="clock" size={22} label="Departure Time" onPress={() => setPicking('departure')}>
-          <Text style={styles.value}>{timeLabel(departure)}</Text>
-        </Field>
-        <Field icon="train" size={24} label="Train / Flight(Optional)">
-          <TextInput
-            accessibilityLabel={`${vehicle === 'train' ? 'Train' : 'Flight'} number, optional`}
-            style={[styles.value, styles.input]}
-            value={number}
-            onChangeText={setNumber}
-            placeholder={vehicle === 'train' ? 'Train no. (e.g. 12008)' : 'Flight no. (e.g. 6E 2341)'}
-            placeholderTextColor={colors.placeholder}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            maxLength={10}
-          />
-        </Field>
-        {number.trim() !== '' && (
-          <Field icon="clock" size={22} label={`${vehicle === 'train' ? 'Train' : 'Flight'} ${toHub ? 'Departure' : 'Arrival'} Time`} onPress={() => setPicking('ticket')}>
-            <Text style={[styles.value, !ticket && { color: colors.placeholder }]}>{ticket ? timeLabel(ticket) : 'Add time'}</Text>
+        <View style={styles.card}>
+          <Text accessibilityRole="header" style={styles.heading}>
+            Departure and ticket
+          </Text>
+          <Field icon="clock" chevron label="Cab leaves at" value={timeLabel(departure)} onPress={() => setPicking('departure')} />
+          <Field icon={vehicle === 'flight' ? 'plane' : 'train'} label={`${Vehicle} number (optional)`}>
+            <TextInput
+              accessibilityLabel={`${Vehicle} number, optional`}
+              style={fieldText.input}
+              value={number}
+              onChangeText={setNumber}
+              placeholder={vehicle === 'train' ? 'e.g. 12008' : 'e.g. 6E 2341'}
+              placeholderTextColor={colors.muted}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              maxLength={10}
+            />
           </Field>
-        )}
-
-        <Text style={[styles.section, { fontFamily: fonts.medium, marginLeft: 24, marginTop: 10 }]}>VEHICLE & CAPACITY</Text>
-        <View style={styles.cabs}>
-          {CAB_KEYS.map((key) => {
-            const off = key === 'auto' && hub?.cluster_key !== 'KPD';
-            return (
-              <Pressable
-                key={key}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: cab === key, disabled: off }}
-                accessibilityHint={off ? 'Only between VIT and Katpadi' : undefined}
-                disabled={off}
-                hitSlop={{ top: 6, bottom: 6 }}
-                style={[styles.cab, cab === key && styles.chosen, off && styles.off]}
-                onPress={() => {
-                  const fit = fitCab(key, CABS[key].seats - 1, bags);
-                  setCab(key);
-                  setSeats(fit.seats);
-                  setBags(fit.bags);
-                }}>
-                <Text maxFontSizeMultiplier={1.2} style={styles.cabText}>
-                  {CABS[key].label}
-                </Text>
-              </Pressable>
-            );
-          })}
+          {number.trim() !== '' && (
+            <Field
+              icon="clock"
+              chevron
+              label={`${Vehicle} ${toHub ? 'departure' : 'arrival'}`}
+              value={ticket ? timeLabel(ticket) : 'Add time'}
+              empty={!ticket}
+              onPress={() => setPicking('ticket')}
+            />
+          )}
         </View>
 
-        <View style={styles.capacity}>
-          <View style={styles.half}>
-            <View style={styles.box}>
-              <Text style={styles.boxText}>
-                <Text style={styles.caption}>Available{'\n'}</Text>Seats
-              </Text>
-              <Stepper big label="seats" value={seats} min={1} max={CABS[cab].seats - 1} onChange={setSeats} />
-            </View>
-            <Text style={styles.hint}>Keep 1 for yourself</Text>
-          </View>
-          <View style={styles.half}>
-            <View style={styles.box}>
-              <Text style={styles.boxText}>
-                <Text style={styles.caption}>Luggage{'\n'}</Text>Capacity
-              </Text>
-              <Stepper big label="large bags" value={bags} min={0} max={CABS[cab].bags} onChange={setBags} />
-            </View>
-            <Text style={styles.hint}>Large bags</Text>
-          </View>
-        </View>
-
-        <Text style={[styles.section, { marginLeft: 23, marginTop: 14 }]}>GENDER PREFERENCE</Text>
-        <View style={styles.genders}>
-          <GenderPill label="Any Gender" chosen={!sameGender} onPress={() => setSameGender(false)} />
-          <GenderPill label="Women only" icon="women" chosen={sameGender && gender === 'female'} off={gender !== 'female'} onPress={() => setSameGender(true)} />
-          <GenderPill label="Men only" icon="men" chosen={sameGender && gender === 'male'} off={gender !== 'male'} onPress={() => setSameGender(true)} />
-        </View>
-        {gender === 'undisclosed' && <Text style={[styles.hint, { marginLeft: 23 }]}>Add your gender in Settings to host for one gender only.</Text>}
-
-        <View style={styles.fare}>
-          <Text style={styles.fareTotal}>
-            {fare
-              ? `Est. total fare: ${rupees(...fare)} (${CABS[cab].label} ${toHub ? 'to' : 'from'} ${hubName})`
-              : fare === null
-                ? 'Could not estimate the fare.'
-                : 'Estimating the fare…'}
+        <View style={styles.card}>
+          <Text accessibilityRole="header" style={styles.heading}>
+            Vehicle and space
           </Text>
-          <Text style={styles.fareEach}>
-            {each ? `With ${seats} co-rider${seats === 1 ? '' : 's'}: You pay ~${rupees(...each)} each` : fare === null ? 'You can still publish your trip.' : ' '}
+          <View style={styles.chips}>
+            {CAB_KEYS.map((key) => {
+              const off = key === 'auto' && hub?.cluster_key !== 'KPD';
+              return (
+                <Chip
+                  key={key}
+                  radio
+                  label={CABS[key].label}
+                  chosen={cab === key}
+                  disabled={off}
+                  accessibilityHint={off ? 'Only between VIT and Katpadi' : undefined}
+                  onPress={() => {
+                    const fit = fitCab(key, CABS[key].seats - 1, bags);
+                    setCab(key);
+                    setSeats(fit.seats);
+                    setBags(fit.bags);
+                  }}
+                />
+              );
+            })}
+          </View>
+          <View style={styles.row}>
+            <View style={styles.grow}>
+              <Text style={text.strong}>Seats for co-riders</Text>
+              <Text style={text.body}>Yours is already counted</Text>
+            </View>
+            <Stepper label="seats" value={seats} min={1} max={CABS[cab].seats - 1} onChange={setSeats} />
+          </View>
+          <View style={[styles.row, styles.line]}>
+            <Text style={[text.strong, styles.grow]}>Large bags</Text>
+            <Stepper label="large bags" value={bags} min={0} max={CABS[cab].bags} onChange={setBags} />
+          </View>
+        </View>
+
+        <View style={styles.card}>
+          <Text accessibilityRole="header" style={styles.heading}>
+            Who can join
           </Text>
+          <View style={styles.chips}>
+            <Chip radio label="Anyone" chosen={!sameGender} onPress={() => setSameGender(false)} />
+            <Chip radio label="Women only" icon="women" chosen={sameGender && gender === 'female'} disabled={gender !== 'female'} onPress={() => setSameGender(true)} />
+            <Chip radio label="Men only" icon="men" chosen={sameGender && gender === 'male'} disabled={gender !== 'male'} onPress={() => setSameGender(true)} />
+          </View>
+          {gender === 'undisclosed' && <Text style={text.body}>Add your gender in Settings to host for one gender only.</Text>}
+        </View>
+
+        <View style={[styles.card, styles.fare]}>
+          {fare && each ? (
+            <>
+              <Text style={styles.fareText}>
+                With {seats} co-rider{seats === 1 ? '' : 's'}, each of you pays about
+              </Text>
+              <Text style={text.heading}>{rupees(...each)}</Text>
+              <Text style={styles.fareText}>
+                {rupees(...fare)} in all, {CABS[cab].label} {toHub ? 'to' : 'from'} {hubName}
+              </Text>
+            </>
+          ) : (
+            <Text style={styles.fareText}>{fare === null ? 'Could not estimate the fare. You can still publish your trip.' : 'Estimating the fare…'}</Text>
+          )}
         </View>
       </ScrollView>
 
-      <View style={[styles.bottom, { paddingBottom: Math.max(bottom + 8, 36) }]}>
+      <View style={[styles.footer, { paddingBottom: bottom + 10 }]}>
         {error !== '' && (
           <Text accessibilityLiveRegion="polite" style={styles.error}>
             {error}
           </Text>
         )}
-        <Button label="Publish Trip →" busy={busy} style={styles.publish} textStyle={styles.publishText} onPress={publish} />
+        <Button label="Publish trip" icon="arrow" busy={busy} onPress={publish} />
       </View>
 
       <WhenPicker
@@ -282,88 +277,25 @@ function HostForm({ request, userId }: { request: RideRequest; userId: string })
   );
 }
 
-const stopName = (stop: Stop) => (stop.point ? `VIT ${stop.name}` : stop.name);
-
-function Field({ icon, size, label, onPress, children }: { icon: 'clock' | 'train'; size: number; label: string; onPress?: () => void; children: ReactNode }) {
-  return (
-    <Pressable accessibilityRole={onPress ? 'button' : undefined} accessible={!!onPress} disabled={!onPress} style={styles.field} onPress={onPress}>
-      <View style={styles.fieldIcon}>
-        <Icon name={icon} size={size} color={colors.muted} />
-      </View>
-      <View style={styles.grow}>
-        <Text style={styles.fieldLabel}>{label}</Text>
-        {children}
-      </View>
-    </Pressable>
-  );
-}
-
-function GenderPill({ label, icon, chosen, off, onPress }: { label: string; icon?: 'women' | 'men'; chosen: boolean; off?: boolean; onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityState={{ checked: chosen, disabled: off }}
-      disabled={off}
-      hitSlop={{ top: 6, bottom: 6 }}
-      style={[styles.gender, chosen && styles.chosen, off && styles.off]}
-      onPress={onPress}>
-      <Text maxFontSizeMultiplier={1.1} style={styles.genderText}>
-        {label}
-      </Text>
-      {icon && <Icon name={icon} size={22} />}
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.white },
+  screen: { flex: 1, backgroundColor: colors.paper },
   grow: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingLeft: 11, paddingBottom: 10 },
-  back: { width: 26, height: 26, alignItems: 'center', justifyContent: 'center' },
-  title: { fontFamily: fonts.heading, fontSize: 14, lineHeight: 17, color: '#000000' },
-  subtitle: { fontFamily: fonts.medium, fontSize: 12, lineHeight: 16, color: colors.muted },
-  content: { paddingTop: 8, paddingBottom: 16 },
+  content: { gap: 10, paddingHorizontal: 18, paddingBottom: 18 },
+  card: { ...card, gap: 10 },
+  heading: { ...text.heading, flexGrow: 1 },
+  link: { fontFamily: fonts.bold, fontSize: 14, lineHeight: 20, color: colors.tintInk },
 
-  journey: { minHeight: 137, marginLeft: 15, marginRight: 25, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8, borderWidth: 1, borderColor: '#dfdbd2', borderRadius: 14, backgroundColor: colors.white },
-  stops: { flexDirection: 'row', gap: 6 },
-  pins: { width: 16, paddingTop: 4, alignItems: 'center' },
-  dots: { height: 28, borderLeftWidth: 1, borderStyle: 'dashed', borderColor: '#000000' },
-  caption: { fontFamily: fonts.regular, fontSize: 11, lineHeight: 13, color: colors.muted },
-  stop: { fontFamily: fonts.label, fontSize: 15, lineHeight: 19, color: colors.ink },
-  line: { height: 1, marginTop: 8, marginHorizontal: 5, backgroundColor: colors.line },
-  dateRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8, paddingRight: 14 },
-  date: { flex: 1, fontFamily: fonts.label, fontSize: 14, lineHeight: 18, color: colors.ink },
-  change: { fontFamily: fonts.semibold, fontSize: 13, color: colors.brown },
+  stop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  stopText: { flex: 1, fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, color: colors.ink },
 
-  section: { marginLeft: 18, marginBottom: 12, fontFamily: fonts.semibold, fontSize: 11, lineHeight: 14, letterSpacing: 0.44, color: colors.muted },
-  field: { minHeight: 52, flexDirection: 'row', alignItems: 'center', marginLeft: 18, marginRight: 22, marginBottom: 15, paddingRight: 12, borderWidth: 1, borderColor: '#dfdbd2', borderRadius: 12 },
-  fieldIcon: { width: 51, alignItems: 'center' },
-  fieldLabel: { fontFamily: fonts.body, fontSize: 11, lineHeight: 14, letterSpacing: 0.44, color: colors.muted },
-  value: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 20, letterSpacing: 0.6, color: colors.ink },
-  input: { height: 22, padding: 0, lineHeight: undefined },
+  // The chips bring their own room for the thumb.
+  chips: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 6, marginVertical: -6 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  line: { paddingTop: 10, borderTopWidth: 1, borderColor: colors.divider },
 
-  cabs: { flexDirection: 'row', gap: 8, marginLeft: 23, marginBottom: 15 },
-  cab: { height: 32, paddingHorizontal: 15, justifyContent: 'center', borderRadius: 999 },
-  cabText: { fontFamily: fonts.interMedium, fontSize: 13, color: colors.ink },
-  chosen: { borderColor: colors.orange, backgroundColor: colors.orange },
-  off: { opacity: 0.35 },
+  fare: { gap: 2, borderColor: colors.tileEdge, backgroundColor: colors.tile },
+  fareText: { ...text.body, color: colors.slate },
 
-  capacity: { flexDirection: 'row', gap: 13, marginLeft: 23, marginRight: 14 },
-  half: { flex: 1 },
-  box: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 8, paddingRight: 5, borderWidth: 1, borderColor: '#dfdbd2', borderRadius: 12 },
-  boxText: { fontFamily: fonts.label, fontSize: 14, lineHeight: 16, color: colors.ink },
-  hint: { marginTop: 8, fontFamily: fonts.semibold, fontSize: 11, lineHeight: 14, color: colors.muted },
-
-  genders: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8, marginLeft: 23, marginRight: 8 },
-  gender: { height: 32, flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 11, borderWidth: 1, borderColor: '#dfdbd2', borderRadius: 999 },
-  genderText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.ink },
-
-  fare: { minHeight: 66, marginTop: 24, marginLeft: 18, marginRight: 22, paddingHorizontal: 4, paddingVertical: 10, justifyContent: 'center', borderWidth: 1, borderColor: '#4a6b53', borderRadius: 12, backgroundColor: '#d9e6dc' },
-  fareTotal: { paddingHorizontal: 4, fontFamily: fonts.label, fontSize: 13, lineHeight: 18, color: colors.ink },
-  fareEach: { marginTop: 2, paddingHorizontal: 4, fontFamily: fonts.semibold, fontSize: 14, lineHeight: 19, color: '#4a6b53' },
-
-  bottom: { paddingTop: 8, paddingLeft: 16, paddingRight: 24 },
-  error: { marginBottom: 8, textAlign: 'center', fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, color: colors.red },
-  publish: { height: 52, borderRadius: 999 },
-  publishText: { fontFamily: fonts.bold, fontSize: 17, letterSpacing: 0.68 },
+  footer,
+  error: { ...text.error, marginBottom: 8 },
 });

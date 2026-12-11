@@ -1,9 +1,10 @@
 from datetime import UTC, datetime, timedelta
 
 import httpx
+import pytest
 
 from app.clients import routes_api
-from app.clients.routes_api import MockRoutesClient, TomTomRoutesClient, encode_polyline
+from app.clients.routes_api import MockRoutesClient, QuotaExceeded, TomTomRoutesClient, encode_polyline
 
 BODY = {
     "routes": [
@@ -15,12 +16,17 @@ BODY = {
 }
 
 
-def tomtom(seen: list[httpx.Request], status: int = 200, body: dict = BODY) -> TomTomRoutesClient:
+def tomtom(seen: list[httpx.Request], status: int = 200, body: dict = BODY, quota: int = 99) -> TomTomRoutesClient:
+    left = iter(range(quota))
+
+    async def take() -> bool:
+        return next(left, None) is not None
+
     def handler(r: httpx.Request) -> httpx.Response:
         seen.append(r)
         return httpx.Response(status, json=body)
 
-    return TomTomRoutesClient("k", httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    return TomTomRoutesClient("k", take, httpx.AsyncClient(transport=httpx.MockTransport(handler)))
 
 
 def test_encode_polyline_matches_google_reference():
@@ -48,11 +54,25 @@ async def test_tomtom_omits_past_departure():
     assert "departAt" not in seen[0].url.params
 
 
+async def test_tomtom_is_not_called_once_the_quota_is_used_up():
+    seen: list[httpx.Request] = []
+    with pytest.raises(QuotaExceeded):
+        await tomtom(seen, quota=0).compute(12.97, 79.16, 13.0, 80.17)
+    assert seen == []
+
+
+async def test_every_retry_takes_from_the_quota():
+    seen: list[httpx.Request] = []
+    with pytest.raises(QuotaExceeded):
+        await tomtom(seen, status=503, quota=2).compute(12.97, 79.16, 13.0, 80.17)
+    assert len(seen) == 2
+
+
 def test_client_selection(monkeypatch):
     class S:
         routes_provider, tomtom_api_key = "tomtom", "k"
 
     monkeypatch.setattr(routes_api, "get_settings", lambda: S)
-    assert isinstance(routes_api.get_routes_client(), TomTomRoutesClient)
+    assert isinstance(routes_api.get_routes_client(None, {}), TomTomRoutesClient)
     S.tomtom_api_key = ""  # no key -> mock, never a broken real client
-    assert isinstance(routes_api.get_routes_client(), MockRoutesClient)
+    assert isinstance(routes_api.get_routes_client(None, {}), MockRoutesClient)

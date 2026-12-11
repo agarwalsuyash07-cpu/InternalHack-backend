@@ -1,19 +1,25 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useAlerts } from '@/components/AlertsProvider';
+import { Button } from '@/components/Button';
+import { Chip } from '@/components/Chip';
+import { Field } from '@/components/Field';
 import { FlexSlider } from '@/components/FlexSlider';
 import { Icon } from '@/components/Icon';
 import { JourneyMap } from '@/components/JourneyMap';
+import { RoundButton } from '@/components/RoundButton';
 import { StopSheet } from '@/components/StopSheet';
 import { WhenPicker } from '@/components/WhenPicker';
-import { dateLabel, type Ends, HUBS, nextSlot, pickEnd, type RideRequest, START, type Stop, timeLabel, VIT_POINTS } from '@/lib/journey';
-import { colors, fonts } from '@/theme';
+import { type Ends, HUBS, nextSlot, pickEnd, type RideRequest, START, type Stop, stopName, timeLabel, VIT_POINTS } from '@/lib/journey';
+import { weekday } from '@/lib/trips';
+import { card, colors, fonts, text } from '@/theme';
 
 export default function Home() {
   const { top } = useSafeAreaInsets();
+  const unread = useAlerts().alerts?.some((a) => !a.read);
   const [ends, setEnds] = useState<Ends>(START);
   const [when, setWhen] = useState(() => nextSlot(new Date()));
   const [flex, setFlex] = useState(30);
@@ -37,27 +43,17 @@ export default function Home() {
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: Math.max(top + 4, 24) }]} showsVerticalScrollIndicator={false}>
-        <View style={styles.pill}>
-          <Text style={styles.pillText}>VIT EXCLUSIVE</Text>
-        </View>
-
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: top + 12 }]} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
-          <Image source={require('@assets/images/mark.png')} style={styles.mark} />
-          <View style={styles.brand}>
+          <View>
             <Text accessibilityRole="header" maxFontSizeMultiplier={1.2} style={styles.logo}>
-              TROVIO<Text style={{ color: colors.red }}>.</Text>
+              Trovio<Text style={{ color: colors.rust }}>.</Text>
             </Text>
             <Text maxFontSizeMultiplier={1.2} style={styles.tagline}>
-              Move Together.
+              VIT Campus Pool
             </Text>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Alerts" hitSlop={8} onPress={() => router.navigate('/alerts')}>
-            <Icon name="bellRing" size={22} />
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Settings" hitSlop={8} onPress={() => router.navigate('/settings')}>
-            <Icon name="badge" size={35} color="#f2c94c" />
-          </Pressable>
+          <RoundButton icon="bell" label={unread ? 'Alerts, new' : 'Alerts'} dot={unread} onPress={() => router.navigate('/alerts')} />
         </View>
 
         <View style={styles.map}>
@@ -65,184 +61,99 @@ export default function Home() {
         </View>
 
         <View style={styles.card}>
-          <Text accessibilityRole="header" style={styles.title}>
-            PLAN YOUR JOURNEY
-          </Text>
-
-          <Text style={styles.caption}>FROM / START</Text>
-          <Field stop={ends.from} size={22} pin="#e87a24" label="From" onPress={() => search('from')} />
-          <Chips stops={VIT_POINTS} value={ends.from} onPick={(stop) => pick('from', stop)} onSearch={() => search('from')} />
-
-          <Text style={[styles.caption, { marginTop: 16 }]}>TO/DESTINATION</Text>
-          <Field stop={ends.to} size={18} pin="#c84b31" label="To" onPress={() => search('to')} />
-          <Chips stops={HUBS} value={ends.to} onPick={(stop) => pick('to', stop)} onSearch={() => search('to')} />
-
-          <View style={styles.whenRow}>
-            <Pressable accessibilityRole="button" style={styles.when} onPress={() => setPicking('date')}>
-              <Icon name="calendar" size={33} color={colors.brown} />
-              <View>
-                <Text style={styles.whenLabel}>DATE</Text>
-                <Text style={styles.whenValue}>{dateLabel(when)}</Text>
-              </View>
-            </Pressable>
-            <Pressable accessibilityRole="button" style={styles.when} onPress={() => setPicking('time')}>
-              <Icon name="clock" size={34.5} color={colors.brown} />
-              <View>
-                <Text style={styles.whenLabel}>TIME</Text>
-                <Text style={styles.whenValue}>{timeLabel(when)}</Text>
-              </View>
-            </Pressable>
+          <View style={styles.cardTop}>
+            <Text accessibilityRole="header" style={text.heading}>
+              Plan your journey
+            </Text>
+            <View style={styles.tile}>
+              <Icon name="route" size={16} color={colors.tintInk} />
+            </View>
           </View>
-        </View>
 
-        <View style={styles.flexRow}>
-          <Text style={styles.flexTitle}>TIME FLEXIBILITY</Text>
-          <Text style={styles.flexValue}>± {flex} min</Text>
-        </View>
-        <View style={styles.slider}>
+          <Place side="from" stop={ends.from} stops={VIT_POINTS} onPick={pick} onSearch={search} />
+          <Place side="to" stop={ends.to} stops={HUBS} onPick={pick} onSearch={search} />
+
+          <View style={styles.when}>
+            <Field icon="calendar" chevron accessibilityLabel={`Date: ${weekday(when)}. Change`} value={weekday(when)} style={[styles.half, { flex: 1.1 }]} onPress={() => setPicking('date')} />
+            <Field icon="clock" chevron accessibilityLabel={`Time: ${timeLabel(when)}. Change`} value={timeLabel(when)} style={styles.half} onPress={() => setPicking('time')} />
+          </View>
+
+          <View style={styles.flex}>
+            <Text style={styles.flexTitle}>Time flexibility</Text>
+            <View style={styles.flexValue}>
+              <Text maxFontSizeMultiplier={1.2} style={styles.flexText}>
+                ± {flex} min
+              </Text>
+            </View>
+          </View>
           <FlexSlider value={flex} onChange={setFlex} />
         </View>
 
         {error !== '' && (
-          <Text accessibilityLiveRegion="polite" style={styles.error}>
+          <Text accessibilityLiveRegion="polite" style={text.error}>
             {error}
           </Text>
         )}
-        <View style={styles.buttons}>
-          <Pressable accessibilityRole="button" style={({ pressed }) => [styles.button, pressed && styles.pressed]} onPress={() => go('/results')}>
-            <Text style={styles.buttonText}>Find rides →</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.button, styles.hostButton, pressed && styles.pressed]}
-            onPress={() => go('/host')}>
-            <Text style={[styles.buttonText, { color: colors.white }]}>Host a trip +</Text>
-          </Pressable>
-        </View>
+        <Button label="Find rides" icon="arrow" onPress={() => go('/results')} />
+        <Button label="Host a trip" look="plain" icon="car" iconFirst onPress={() => go('/host')} />
       </ScrollView>
 
-      <StopSheet open={searchOpen} value={ends[searching]} onClose={() => setSearchOpen(false)} onPick={(stop) => pick(searching, stop)} />
+      <StopSheet
+        open={searchOpen}
+        title={searching === 'from' ? 'Where from?' : 'Where to?'}
+        value={ends[searching]}
+        onClose={() => setSearchOpen(false)}
+        onPick={(stop) => pick(searching, stop)}
+      />
       <WhenPicker mode={picking} value={when} onChange={setWhen} onClose={() => setPicking(null)} />
     </View>
   );
 }
 
-type FieldProps = { stop: Stop; size: number; pin: string; label: string; onPress: () => void };
+type PlaceProps = { side: 'from' | 'to'; stop: Stop; stops: Stop[]; onPick: (side: 'from' | 'to', stop: Stop) => void; onSearch: (side: 'from' | 'to') => void };
 
-function Field({ stop, size, pin, label, onPress }: FieldProps) {
+function Place({ side, stop, stops, onPick, onSearch }: PlaceProps) {
+  const label = side === 'from' ? 'From' : 'To';
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${stop.name}. Change`} style={styles.field} onPress={onPress}>
-      <Icon name="pin" size={20.35} color={pin} />
-      <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2} style={[styles.fieldText, { fontSize: size, letterSpacing: size * 0.04 }]}>
-        {stop.name.toUpperCase()}
-      </Text>
-      <Icon name="search" size={24} color="#000000" />
-    </Pressable>
-  );
-}
-
-type ChipsProps = { stops: Stop[]; value: Stop; onPick: (stop: Stop) => void; onSearch: () => void };
-
-function Chips({ stops, value, onPick, onSearch }: ChipsProps) {
-  return (
-    <View style={styles.chips}>
-      {stops.map((stop, i) => {
-        const active = stop === value;
-        return (
-          <Pressable
-            key={stop.chip}
-            accessibilityRole="button"
-            accessibilityState={{ selected: active }}
-            hitSlop={{ top: 8, bottom: 8 }}
-            onPress={() => onPick(stop)}>
-            <Animated.View style={[styles.chip, { width: i ? 70 : 90 }, active && styles.chipActive]}>
-              <Text maxFontSizeMultiplier={1.2} style={[styles.chipText, active && styles.chipTextActive]}>
-                {stop.chip}
-              </Text>
-            </Animated.View>
-          </Pressable>
-        );
-      })}
-      <Pressable accessibilityRole="button" accessibilityLabel="Search more places" hitSlop={{ top: 8, bottom: 8 }} style={[styles.chip, { width: 90 }]} onPress={onSearch}>
-        <Text maxFontSizeMultiplier={1.2} style={styles.chipText}>
-          +SEARCH
-        </Text>
-      </Pressable>
+    <View>
+      <Field
+        icon="pin"
+        iconColor={side === 'from' ? colors.orange : colors.rust}
+        label={label.toUpperCase()}
+        value={stopName(stop)}
+        accessibilityLabel={`${label}: ${stopName(stop)}. Change`}
+        onPress={() => onSearch(side)}
+      />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chips} contentContainerStyle={styles.chipRow}>
+        {stops.map((s) => (
+          <Chip key={s.chip} label={s.chip} chosen={s.cluster === stop.cluster && s.name === stop.name} onPress={() => onPick(side, s)} />
+        ))}
+        <Chip dashed icon="plus" label="Search" accessibilityLabel="Search more places" onPress={() => onSearch(side)} />
+      </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.white },
-  content: { flexGrow: 1, paddingBottom: 8 },
-  pill: { alignSelf: 'flex-start', height: 22, marginLeft: 15, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 999, backgroundColor: colors.brown },
-  pillText: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.6, color: colors.white },
+  screen: { flex: 1, backgroundColor: colors.paper },
+  content: { gap: 10, paddingHorizontal: 18, paddingBottom: 14 },
 
-  header: { height: 49, flexDirection: 'row', alignItems: 'center', gap: 17, paddingLeft: 9, paddingRight: 24 },
-  mark: { width: 45, height: 45 },
-  brand: { flex: 1, marginLeft: -16 },
-  logo: { fontFamily: fonts.logo, fontSize: 18, lineHeight: 18, color: colors.ink },
-  tagline: { fontFamily: fonts.tagline, fontSize: 18, lineHeight: 20, color: colors.muted },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  logo: { paddingRight: 4, fontFamily: fonts.extra, fontSize: 33, lineHeight: 36, letterSpacing: -2.5, color: colors.ink },
+  tagline: { marginTop: 2, fontFamily: fonts.medium, fontSize: 14, lineHeight: 18, color: colors.muted },
+  map: { height: 218 },
 
-  // Takes the height that is left; the card below overlaps its bottom edge.
-  map: { flex: 1, minHeight: 126, maxHeight: 172, marginTop: 4, marginHorizontal: 32 },
+  card: { ...card, paddingTop: 12, paddingBottom: 6 },
+  cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
+  tile: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.tileEdge, borderRadius: 8, backgroundColor: colors.tile },
+  chips: { marginHorizontal: -4 },
+  chipRow: { gap: 6, paddingHorizontal: 4 },
 
-  card: { marginTop: -16, paddingTop: 8, paddingLeft: 12, paddingRight: 19, paddingBottom: 26, borderRadius: 24, backgroundColor: '#faf8f5' },
-  title: { marginBottom: 21, fontFamily: fonts.bold, fontSize: 20, lineHeight: 25, letterSpacing: 1.2, color: colors.ink },
-  caption: { marginLeft: 2, marginBottom: 11, fontFamily: fonts.semibold, fontSize: 11, lineHeight: 14, letterSpacing: 0.44, color: colors.muted },
-  field: {
-    height: 48,
-    marginRight: 9,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    paddingHorizontal: 12,
-    borderWidth: 1,
-    borderColor: '#dfdbd2',
-    borderRadius: 12,
-    backgroundColor: colors.white,
-  },
-  fieldText: { flex: 1, fontFamily: fonts.label, color: colors.ink },
-  chips: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 },
-  chip: {
-    height: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: '#e8d5b5',
-    borderRadius: 8,
-    backgroundColor: '#fdf6e7',
-    transitionProperty: ['backgroundColor', 'borderColor'],
-    transitionDuration: 250,
-  },
-  chipActive: { borderColor: colors.orange, backgroundColor: colors.orange },
-  chipText: { fontFamily: fonts.label, fontSize: 14, letterSpacing: 0.56, color: '#4a4742' },
-  chipTextActive: { fontSize: 13, letterSpacing: 0.52, color: colors.ink },
-
-  whenRow: { flexDirection: 'row', gap: 16, marginTop: 18, marginRight: 5 },
-  when: {
-    flex: 1,
-    height: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    paddingLeft: 7,
-    borderWidth: 2,
-    borderColor: colors.muted,
-    borderRadius: 12,
-    backgroundColor: colors.white,
-  },
-  whenLabel: { fontFamily: fonts.label, fontSize: 14, lineHeight: 18, letterSpacing: 0.56, color: colors.muted },
-  whenValue: { fontFamily: fonts.semibold, fontSize: 17, lineHeight: 22, letterSpacing: 0.4, color: colors.ink },
-
-  flexRow: { flexDirection: 'row', justifyContent: 'space-between', paddingLeft: 14, paddingRight: 20 },
-  flexTitle: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 18, letterSpacing: 0.56, color: colors.ink },
-  flexValue: { fontFamily: fonts.label, fontSize: 14, lineHeight: 18, letterSpacing: 0.56, color: colors.ink },
-  slider: { marginTop: 15, marginLeft: 12, marginRight: 19 },
-  error: { marginTop: 4, marginHorizontal: 14, fontFamily: fonts.medium, fontSize: 12, color: colors.red },
-  buttons: { flexDirection: 'row', gap: 27, marginTop: 9, marginLeft: 12, marginRight: 13 },
-  button: { flex: 1, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 999, backgroundColor: colors.yellow },
-  hostButton: { backgroundColor: colors.brown },
-  pressed: { opacity: 0.75 },
-  buttonText: { fontFamily: fonts.semibold, fontSize: 15, letterSpacing: 0.6, color: colors.ink },
+  // Tighter than other fields, so the date and time fit on a 360-wide phone.
+  when: { flexDirection: 'row', gap: 10 },
+  half: { flex: 1, gap: 7, paddingHorizontal: 9 },
+  flex: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderColor: colors.divider },
+  flexTitle: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 20, color: colors.ink },
+  flexValue: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, backgroundColor: colors.tint },
+  flexText: { fontFamily: fonts.bold, fontSize: 14, lineHeight: 17, color: colors.tintInk },
 });

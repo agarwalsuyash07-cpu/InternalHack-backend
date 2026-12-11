@@ -5,13 +5,14 @@ export type Ends = { from: Stop; to: Stop };
 const VIT = 'VIT';
 export const VIT_POINTS: Stop[] = [
   { cluster: VIT, chip: 'Main Gate', name: 'Main Gate', point: 'Main Gate' },
-  { cluster: VIT, chip: 'LHJ', name: 'LHJ', point: 'LHJ' },
-  { cluster: VIT, chip: 'MHT', name: 'MHT', point: 'MHT' },
+  { cluster: VIT, chip: 'LH Hostels', name: 'LH Hostels', point: 'LH Hostels' },
+  { cluster: VIT, chip: 'MH Hostels', name: 'MH Hostels', point: 'MH Hostels' },
 ];
 export const HUBS: Stop[] = [
   { cluster: 'KPD', chip: 'Katpadi', name: 'Katpadi Railway Station' },
-  { cluster: 'MAA', chip: 'MAA', name: 'Chennai Airport' },
-  { cluster: 'BLR', chip: 'BLR', name: 'Bengaluru Airport' },
+  { cluster: 'MAA', chip: 'MAA Airport', name: 'Chennai Airport' },
+  { cluster: 'BLR', chip: 'BLR Airport', name: 'Bengaluru Airport' },
+  { cluster: 'MAS', chip: 'Chennai Central', name: 'Chennai Central' },
 ];
 export const START: Ends = { from: VIT_POINTS[0], to: HUBS[0] };
 
@@ -43,7 +44,8 @@ export const timeLabel = (d: Date) =>
 /** YYYY-MM-DD of the local day, as the backend wants it. */
 export const isoDate = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 
-const shortName = (s: Stop) => (s.point ? `VIT ${s.name}` : s.name.replace(' Railway Station', ''));
+export const stopName = (s: Stop) => (s.point ? `VIT ${s.name}` : s.name);
+const shortName = (s: Stop) => stopName(s).replace(' Railway Station', '');
 export const routeLabel = ({ from, to }: Ends) => `${shortName(from)} → ${shortName(to)}`;
 
 /** What Home hands to the next screens, as JSON in the `q` parameter. */

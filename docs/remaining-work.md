@@ -13,6 +13,10 @@ redeployed). First real check: two students hosting the same route within 30 min
 `/health/deep` OK). Five no-ticket riders on prod are still `needs_regroup`, probably from the old time rule; the new rule
 doesn't move them back.
 
+2026-12-11: the trip-text parser, every LLM call and the unused flight APIs (AeroDataBox, AeroAPI) are removed, and rate
+limits cover every API in use ([architecture.md](architecture.md#rate-limits)). Tested locally (158 passed, 1 skipped);
+**not on prod yet**: apply `20261211000004_rate_limits.sql`, redeploy the worker, then delete `LLM_*` on Railway.
+
 **App status:** the Expo app now lives in [frontend/](../frontend/README.md). Google sign-in works
 in Expo Go against prod. Every Figma screen is built. Trip Details + Join, Host a trip, My Trips + Review, Alerts
 and Settle Up were tested with two users in a browser on the local stack, not yet on real phones or prod. The worker sends no CORS headers, so a web build of
@@ -23,8 +27,6 @@ the app would need them added for its origin.
 - [ ] **Push on a real phone** (milestone 3). Needs the app to call `register_push_token(p_token)` with the device's Expo
       push token. Then `/demo/inject-delay` + `/demo/tick-now` on a trip that user is on should buzz the phone.
       Prod has 0 push tokens today. Expo receipts and dead-token cleanup have only run against the mock.
-- [ ] **`/parse-trip` on prod with a signed-in user.** Gemini works locally with the same key and the prod worker runs
-      with `llm="gemini"`; the first call from the app confirms it end to end.
 - [ ] **First live RailRadar call.** The key is set, but every train on prod belongs to a demo trip (demo rows skip the
       real API). The first real trip with a train number is the test; check `api_usage` and `status_events` after it.
 
@@ -34,8 +36,6 @@ the app would need them added for its origin.
       `routes="tomtom"`; the first fare estimate from the app is the end-to-end check.
 - [x] **Aviationstack on prod** (`AVIATIONSTACK_KEY` on Railway, 2026-12-09). Free plan is 100 calls/month
       (3/day budget) and non-commercial; move to the paid plan before a real launch.
-- [ ] **AeroAPI** (FlightAware, `AEROAPI_KEY`), optional fallback for flights. The key in `backend/.env` (2026-12-09)
-      was rejected by FlightAware ("Invalid API key") and by API.market; check where it came from.
 - [ ] **Expo access token** (`EXPO_ACCESS_TOKEN`): only if Expo "enhanced push security" is turned on.
 
 ## Before real students use it
@@ -50,7 +50,6 @@ the app would need them added for its origin.
 - [ ] **Redirect URLs for production builds**: Supabase allows `rideshare-vit://**`, `exp://**` and, for Expo's tunnel,
       `exps://*.on.expo.app` and `exps://*.on.expo.app/**`. Remove the `exps://` entries before launch, and add the
       production build's scheme if it differs.
-- [ ] **Decide on `LLM_REWRITE`** (AI-reworded alerts): off now; on adds ~4 s per alert and uses free Gemini quota.
 - [x] **Members with no train or flight** no longer go to `needs_regroup` on approval: their window is when the cab
       leaves, not an arrive-by time (2026-12-10).
 - [x] **Auto fare** on VIT ↔ Katpadi and every other fare use prices students see (2026-12-11).
@@ -78,7 +77,6 @@ the app would need them added for its origin.
 - [ ] `trip_day_counts` per-route numbers use the exact `route_key`; `/search` also matches origins within 2 km, so the
       two can differ slightly.
 - [ ] Past-date route watches are kept (they never match). Delete them in a cleanup job if the table grows.
-- [ ] `/parse-trip` could also suggest the time window (it fills everything else).
 - [ ] Throughput (~1 job/s): fewer round trips per agent run (e.g. batch the per-step checkpoint and event writes).
 - [ ] Move rate limits, the route cache and provider cooldowns to Postgres if the worker ever runs more than one copy.
 
@@ -104,6 +102,6 @@ them or work around them as noted.
 ## App and demo
 
 - [ ] **The Expo app** ([frontend/](../frontend/README.md)): check the newest screens on both phones (see "App status"). Left out of the
-      first version because Figma doesn't have them: `/parse-trip` text entry, day counts, push registration (Expo Go
+      first version because Figma doesn't have them: day counts, push registration (Expo Go
       on Android can't receive push; alerts arrive through Realtime).
 - [ ] **Rehearse the demo** with the app open: [demo.md](demo.md).

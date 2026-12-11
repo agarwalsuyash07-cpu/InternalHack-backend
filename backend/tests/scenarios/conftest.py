@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
-from app.clients import expo_push, llm
+from app.clients import expo_push
 from app.clients.travel import ProviderError, TravelStatus
 from app.jobs.handlers import HANDLERS
 from app.jobs.runner import JobRunner
@@ -85,7 +85,6 @@ async def env(db_pool, monkeypatch):
     travel_monitor.COOLDOWN.clear()
     push = expo_push.MockPushClient()
     monkeypatch.setattr(expo_push, "_client", push)
-    monkeypatch.setattr(llm, "_client", llm.MockLLM())
     yield Env(db_pool, JobRunner(db_pool, HANDLERS), push)
     await db_pool.execute(CLEAN)
 
