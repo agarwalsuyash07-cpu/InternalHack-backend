@@ -1,8 +1,8 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { Platform, Pressable, StyleSheet, Text } from 'react-native';
+import { Platform } from 'react-native';
 
+import { Button } from '@/components/Button';
 import { Sheet } from '@/components/Sheet';
-import { colors, fonts } from '@/theme';
 
 /** `inline` is for use inside a sheet: iPhones can't reliably open a second sheet on top of the first. */
 type Props = { mode: 'date' | 'time' | null; value: Date; inline?: boolean; onChange: (when: Date) => void; onClose: () => void };
@@ -36,16 +36,9 @@ export function WhenPicker({ mode, value, inline, onChange, onClose }: Props) {
   );
   if (inline) return wheel;
   return (
-    <Sheet open={mode !== null} onClose={onClose}>
+    <Sheet title={mode === 'date' ? 'Pick a date' : 'Pick a time'} open={mode !== null} onClose={onClose}>
       {wheel}
-      <Pressable accessibilityRole="button" style={styles.done} onPress={onClose}>
-        <Text style={styles.doneText}>Done</Text>
-      </Pressable>
+      <Button label="Done" style={{ marginTop: 8 }} onPress={onClose} />
     </Sheet>
   );
 }
-
-const styles = StyleSheet.create({
-  done: { height: 48, marginTop: 8, alignItems: 'center', justifyContent: 'center', borderRadius: 999, backgroundColor: colors.yellow },
-  doneText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.ink },
-});

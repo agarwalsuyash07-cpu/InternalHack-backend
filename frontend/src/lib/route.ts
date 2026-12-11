@@ -36,6 +36,13 @@ export function regionFor(points: Point[]) {
   };
 }
 
+/** "18 min drive", "2 h 25 min drive". */
+export function driveLabel(seconds: number): string {
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  const hours = Math.floor(minutes / 60);
+  return `${[hours && `${hours} h`, minutes % 60 && `${minutes % 60} min`].filter(Boolean).join(' ')} drive`;
+}
+
 /** Driving directions in Apple Maps on iPhone, Google Maps everywhere else. */
 export function directionsUrl(os: string, from: Point, to: Point): string {
   const at = (p: Point) => `${p.latitude},${p.longitude}`;

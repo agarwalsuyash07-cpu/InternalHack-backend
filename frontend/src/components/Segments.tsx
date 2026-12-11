@@ -1,8 +1,8 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { fonts } from '@/theme';
+import { colors, fonts } from '@/theme';
 
-/** Choices side by side, the chosen one dark. Read-only without `onChange`. */
+/** Choices side by side. Read-only without `onChange`. */
 export function Segments({ options, value, onChange }: { options: string[]; value: number; onChange?: (index: number) => void }) {
   return (
     <View accessibilityRole="tablist" style={styles.box}>
@@ -12,10 +12,10 @@ export function Segments({ options, value, onChange }: { options: string[]; valu
           accessibilityRole="tab"
           accessibilityState={{ selected: i === value, disabled: !onChange }}
           disabled={!onChange}
-          hitSlop={{ top: 6, bottom: 6 }}
+          hitSlop={{ top: 4, bottom: 4 }}
           style={[styles.option, i === value && styles.on]}
           onPress={() => onChange?.(i)}>
-          <Text maxFontSizeMultiplier={1.2} style={[styles.text, i === value && { color: '#ffffff' }]}>
+          <Text maxFontSizeMultiplier={1.2} style={[styles.text, i === value && styles.textOn]}>
             {label}
           </Text>
         </Pressable>
@@ -25,8 +25,9 @@ export function Segments({ options, value, onChange }: { options: string[]; valu
 }
 
 const styles = StyleSheet.create({
-  box: { height: 44, flexDirection: 'row', marginHorizontal: 16, padding: 3, borderWidth: 1, borderColor: '#e4e4e7', borderRadius: 12, backgroundColor: '#ffffff' },
+  box: { height: 46, flexDirection: 'row', padding: 4, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.white },
   option: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
-  on: { backgroundColor: '#0b0d12' },
-  text: { fontFamily: fonts.interMedium, fontSize: 13, color: '#64748b' },
+  on: { backgroundColor: colors.tint },
+  text: { fontFamily: fonts.medium, fontSize: 14, color: colors.muted },
+  textOn: { fontFamily: fonts.bold, color: colors.tintInk },
 });

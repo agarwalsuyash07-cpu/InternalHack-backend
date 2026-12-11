@@ -1,12 +1,13 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { initials } from '@/lib/trips';
-import { fonts } from '@/theme';
+import { colors, fonts } from '@/theme';
 
-export function Avatar({ name, size, color }: { name: string; size: number; color: string }) {
+/** Initials in a circle. Hosts stand out in peach. */
+export function Avatar({ name, size = 44, host }: { name: string; size?: number; host?: boolean }) {
   return (
-    <View style={[styles.circle, { width: size, height: size, borderRadius: size / 2, backgroundColor: color }]}>
-      <Text allowFontScaling={false} style={[styles.text, { fontSize: size > 40 ? 14 : 12 }]}>
+    <View style={[styles.circle, { width: size, height: size, borderRadius: size / 2 }, host && styles.host]}>
+      <Text allowFontScaling={false} style={[styles.text, host && styles.hostText]}>
         {initials(name)}
       </Text>
     </View>
@@ -14,6 +15,8 @@ export function Avatar({ name, size, color }: { name: string; size: number; colo
 }
 
 const styles = StyleSheet.create({
-  circle: { alignItems: 'center', justifyContent: 'center' },
-  text: { fontFamily: fonts.interBold, color: '#ffffff' },
+  circle: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, backgroundColor: colors.divider },
+  host: { borderColor: colors.tintEdge, backgroundColor: colors.tint },
+  text: { fontFamily: fonts.bold, fontSize: 14, color: colors.slate },
+  hostText: { color: colors.tintInk },
 });

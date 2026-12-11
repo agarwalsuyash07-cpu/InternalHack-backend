@@ -27,8 +27,8 @@ export function PosterText({ style, ...props }: TextProps) {
 
 export function Wordmark({ s }: { s: number }) {
   return (
-    <PosterText accessibilityRole="header" style={{ fontFamily: fonts.logo, fontSize: 40 * s, lineHeight: 49 * s }}>
-      TROVIO<Text style={{ color: colors.red }}>.</Text>
+    <PosterText accessibilityRole="header" style={{ textAlign: 'center', fontFamily: fonts.extra, fontSize: 44 * s, lineHeight: 49 * s, letterSpacing: -3.3 * s }}>
+      Trovio<Text style={{ color: colors.rust }}>.</Text>
     </PosterText>
   );
 }

@@ -1,7 +1,8 @@
 # TROVIO app
 
 The Expo app (SDK 58, expo-router, TypeScript) for iPhone and Android. It runs in Expo Go and talks to the live backend
-described in [../docs/frontend-contract.md](../docs/frontend-contract.md). Screens follow the Figma file "TROVIO".
+described in [../docs/frontend-contract.md](../docs/frontend-contract.md). Screens follow the Figma Make
+file "Campus Ride Finder", which designs Home; the other screens use the same colours, type and parts.
 
 ## Run it
 
@@ -39,12 +40,13 @@ npx expo-doctor
 ```
 src/app/          index (splash), login, complete-profile, auth (sign-in redirect), results, host, trip/[id], settle/[id]
 src/app/(tabs)/   the four tabs: home, trips, alerts, settings
-src/components/   Poster (scales the 390x844 artwork to any phone), Sheet (bottom sheet), TabBar, AlertsProvider (live alerts and
-                  banner), icons.ts (Figma icons)
+src/components/   Poster (scales the 390x844 artwork to any phone), ScreenHeader, Sheet (bottom sheet), Field (form
+                  box), Chip, Button, Note (empty and error states), TabBar, AlertsProvider (live alerts and banner),
+                  icons.ts (one outline set)
 src/lib/          supabase client, Google sign-in, profile rules, journey (stops, direction, date and time labels),
                   route (route line and map area), places, worker (signed-in calls to the worker),
                   results (sorting and labels of the trip cards), trips (status, fares, splits, updates), use-live (Realtime)
-src/theme.ts      colours and fonts from Figma
+src/theme.ts      colours, type and the card from Figma; add new colours here, not in a screen
 assets/images/    artwork exported from Figma, resized
 ```
 
