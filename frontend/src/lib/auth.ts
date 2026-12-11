@@ -1,13 +1,25 @@
 import type { Session } from '@supabase/supabase-js';
+import { isRunningInExpoGo } from 'expo';
+import { getBundleOrigin } from 'expo/internal/bundle-origin';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { createContext, use, useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 
 import { supabase } from '@/lib/supabase';
 
+/**
+ * shortcut: Expo Go 58 on Android reports itself as an installed build, so createURL() returns rideshare-vit://, which
+ * nothing on the phone opens. Build the exp:// (exps:// for a tunnel) link here; drop this once Expo Go is fixed.
+ */
+function redirectUrl() {
+  const origin = Platform.OS === 'android' && isRunningInExpoGo() && getBundleOrigin();
+  return origin ? `${origin.replace(/^http/, 'exp')}/--/auth` : Linking.createURL('auth');
+}
+
 /** Opens Google sign-in. Returns a message to show, or null when signed in or cancelled. */
 export async function signInWithGoogle(): Promise<string | null> {
-  const redirectTo = Linking.createURL('auth');
+  const redirectTo = redirectUrl();
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {

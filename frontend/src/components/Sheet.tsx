@@ -1,13 +1,15 @@
 import { type ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { SlideInDown } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors } from '@/theme';
 
 /** Bottom sheet: dimmed screen behind, closes on a tap outside or the Android back button. */
 export function Sheet({ open, onClose, children }: { open: boolean; onClose: () => void; children: ReactNode }) {
-  const { bottom } = useSafeAreaInsets();
+  const insets = useSafeAreaInsets();
+  // On Android the live inset can include the open keyboard, which KeyboardAvoidingView already makes room for.
+  const bottom = Math.min(insets.bottom, initialWindowMetrics?.insets.bottom ?? insets.bottom);
   return (
     <Modal visible={open} transparent statusBarTranslucent navigationBarTranslucent animationType="fade" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior="padding" style={styles.fill}>
