@@ -23,7 +23,7 @@ export function statusOf(trip: Has, me: Has | null | undefined, riders: number):
   if (me?.status === 'pending') return { label: 'Matched', tone: 'yellow' };
   if (me?.status === 'needs_regroup') return { label: 'Regroup', tone: 'red' };
   if (!me && trip.status === 'full') return { label: 'Full', tone: 'grey' };
-  return riders > 1 ? { label: 'Confirmed', tone: 'green' } : { label: 'Open', tone: 'yellow' };
+  return me && riders > 1 ? { label: 'Confirmed', tone: 'green' } : { label: 'Open', tone: 'yellow' };
 }
 
 export const isLive = (trip: Has) => ['open', 'full', 'confirmed'].includes(trip.status);

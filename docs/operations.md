@@ -51,7 +51,7 @@ The app only ever gets the Supabase **publishable** key and the worker URL.
 
 ## Deploy
 
-Run from the repo root unless noted. CI must be green first (lint + 153 tests against a fresh local Supabase).
+Run from the repo root unless noted. CI must be green first (lint + 159 tests against a fresh local Supabase).
 
 ```bash
 # 1. Database migrations (only if supabase/migrations changed)
@@ -120,7 +120,7 @@ another stack or a Windows reserved range; ports are set in `supabase/config.jso
 
 ## Removing the demo data before real use
 
-The seed makes 40 fake users (UPI `demo.*@oksbi`, phones `+9190000…`), 30 trips, 60 fake fares and demo travel rows that
+The seed makes 40 fake users (UPI `demo.*@oksbi`, phones `+9190000…`), 30 trips and demo travel rows that
 **override the real providers** for their trains. Real students would see these trips in search. `/demo/reset` re-creates
 them, so remove them with SQL, in one transaction (tested locally on 2026-12-09; it keeps tariffs and real users):
 

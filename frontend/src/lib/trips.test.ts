@@ -10,6 +10,7 @@ test('the badge follows the trip and my place on it', () => {
   assert.equal(status('open', 'approved', 2), 'Confirmed');
   assert.equal(status('full', 'approved', 4), 'Confirmed');
   assert.equal(status('full', undefined, 4), 'Full');
+  assert.equal(status('open', undefined, 2), 'Open'); // other people's trip: nothing is confirmed for me
   assert.equal(status('open', 'pending', 3), 'Matched');
   assert.equal(status('open', 'needs_regroup', 3), 'Regroup');
   assert.equal(status('open', 'declined', 3), 'Declined');

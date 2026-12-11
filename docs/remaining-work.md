@@ -42,7 +42,7 @@ the app would need them added for its origin.
 
 - [x] **Retire the exposed `service_role` key** (it was printed in a local terminal session on 2026-12-10): done
       2026-12-11. The legacy API keys are disabled and the old HS256 signing key is revoked.
-- [ ] **Remove the demo data on prod** after judging: 40 fake users, 30 fake trips, 60 fake fares and 25 demo travel rows
+- [ ] **Remove the demo data on prod** after judging: 40 fake users, 30 fake trips and 25 demo travel rows
       (which override real train status). SQL in [operations.md](operations.md#removing-the-demo-data-before-real-use).
       Don't run `/demo/reset` on prod afterwards.
 - [ ] **Google sign-in audience**: if the OAuth consent screen is "External / Testing", only listed test users can sign
@@ -53,8 +53,9 @@ the app would need them added for its origin.
 - [ ] **Decide on `LLM_REWRITE`** (AI-reworded alerts): off now; on adds ~4 s per alert and uses free Gemini quota.
 - [x] **Members with no train or flight** no longer go to `needs_regroup` on approval: their window is when the cab
       leaves, not an arrive-by time (2026-12-10).
-- [ ] **Auto fare** on VIT ↔ Katpadi is a guess (₹150 in `tariffs`). Replace it with a real rate; paid fares take over
-      after 5 settled auto trips.
+- [x] **Auto fare** on VIT ↔ Katpadi uses the state rate, and other vehicles use operators' published rates (2026-12-11).
+- [ ] **Recheck published rates** every few months (`tariffs.source_note`). SUV and Innova to Katpadi are estimates: no
+      operator publishes a local rate. Bengaluru tolls are ₹135–380 because toll sites disagree.
 - [ ] **Confirm product rules** the demo exposed: the trip follows its host when the host is late; regrouped members
       get a pending request (not a seat) on the other trip.
 

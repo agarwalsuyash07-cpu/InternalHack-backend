@@ -9,7 +9,7 @@ trip (or tells them to host one), and after the ride splits the fare and learns 
 - Worker: https://worker-production-c8f11d96.up.railway.app (`/health/deep` should show `queue_depth` 0).
 - `ADMIN_SECRET` = `WORKER_ADMIN_SECRET` from the root `.env.supabase`.
 - For the script, the prod `DATABASE_URL` (pooler URL, see [operations.md](operations.md)).
-- Demo data: 40 students, 30 trips over the next 3 days (VIT↔MAA/KPD/MAS/BLR), 60 paid fares, tariffs, and demo
+- Demo data: 40 students, 30 trips over the next 3 days (VIT↔MAA/KPD/MAS/BLR) and demo
   status rows for every seeded train/flight. Demo rows always beat the real APIs and cost no quota.
 
 ## Scripted run (about 4 minutes on prod)
