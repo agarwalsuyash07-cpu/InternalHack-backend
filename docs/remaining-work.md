@@ -42,7 +42,7 @@ the app would need them added for its origin.
 
 - [x] **Retire the exposed `service_role` key** (it was printed in a local terminal session on 2026-12-10): done
       2026-12-11. The legacy API keys are disabled and the old HS256 signing key is revoked.
-- [ ] **Remove the demo data on prod** after judging: 40 fake users, 30 fake trips, 60 fake fares and 25 demo travel rows
+- [ ] **Remove the demo data on prod** after judging: 40 fake users, 30 fake trips and 25 demo travel rows
       (which override real train status). SQL in [operations.md](operations.md#removing-the-demo-data-before-real-use).
       Don't run `/demo/reset` on prod afterwards.
 - [ ] **Google sign-in audience**: if the OAuth consent screen is "External / Testing", only listed test users can sign
