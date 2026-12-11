@@ -36,7 +36,7 @@ Code map: `backend/app/api` (routes), `agent` (state machine), `services` (pure 
 | `trip_members` | Host and members with status, seats, bags, their own window and train/flight (`travel_no`, `scheduled_time`, `latest_delay_min`, `travel_status`). |
 | `status_events` | Every travel status fetch (or failure, as `unknown`), with provider and raw reply. |
 | `api_usage` | Calls per provider per day, for the quota guard. |
-| `tariffs`, `fare_reports` | Published rates per route/vehicle, and fares students actually paid (settle-up). |
+| `tariffs`, `fare_reports` | Prices per route/vehicle, and fares students actually paid (settle-up). |
 | `settlements` | One row per member after settle-up: amount and `pending → marked_paid → confirmed`. |
 | `alerts` | In-app notifications with a unique `dedupe_key`. |
 | `agent_events`, `trip_state` | One row per agent step with a human summary; the latest checkpointed agent state per trip (versioned). |
@@ -134,12 +134,12 @@ Bucket = (route, vehicle, daypart, daytype). In order:
 
 1. ≥ 5 paid fares in the bucket → p25–p75 (`paid_fares`).
 2. ≥ 5 paid fares for the route + vehicle at any time → p25–p75 (`paid_fares`).
-3. Tariffs for the route + vehicle → cheapest × 1.0 to dearest × 1.15 (`tariff`).
-4. Distance × per-km rate for the vehicle × [1.0, 1.15] (`distance`).
+3. Tariffs for the route + vehicle → cheapest to dearest (`tariff`).
+4. Distance × per-km rate for the vehicle (`distance`).
 
-Tariffs are published rates looked up on 2026-12-11, with sources in `20261211000002_published_fares.sql`: drop-taxi
-operators for Chennai and Bengaluru (130 km minimum, ₹400 driver, tolls), Fasttrack Vellore for Katpadi cabs, and the
-state auto fare. Autos cost 1.5× from 10 pm to 5 am. No ride app has a price API we can use: Uber's needs approval and
+Tariffs are whole-cab prices students see, entered by hand on 2026-12-11 (`20261211000003_student_fares.sql`).
+Operators' published rates came out too low. `tariffs.source_note` says which rows were given and which were scaled
+(every Innova, and the SUV to Katpadi). `tariff_markup` can widen steps 3 and 4; it's [1.0, 1.0]. No ride app has a price API we can use: Uber's needs approval and
 its terms ban aggregating prices; Ola's needs a partner token.
 
 Per head = range ÷ heads, rounded up to ₹10. The range is stored on the trip when it's created, when members change,

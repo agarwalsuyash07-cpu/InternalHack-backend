@@ -7,7 +7,7 @@ import pytest
 from app.clients import llm
 from app.clients.travel import ProviderError, TravelStatus
 from app.services import notifier
-from app.services.fares import FareRange, per_head
+from app.services.fares import FareRange, per_head, rupee_range
 from app.services.travel_monitor import run_cycle
 from app.templates.messages import render
 from tests.scenarios.conftest import FakeTravel, ist, set_mock
@@ -79,7 +79,7 @@ async def test_3_member_leaves_fare_recalculated(env, group):
     assert t["fare_low"] and t["fare_high"]
     lo, hi = per_head(FareRange(t["fare_low"], t["fare_high"], t["fare_basis"], 0), 2)
     left = await env.alerts("member_left")
-    assert f"Per head is now ₹{lo}–{hi}." in left[group["b"]][0]
+    assert f"Per head is now {rupee_range(lo, hi)}." in left[group["b"]][0]
     assert len(left[group["host"]]) == 1  # from leave_trip itself
 
 

@@ -51,7 +51,7 @@ The app only ever gets the Supabase **publishable** key and the worker URL.
 
 ## Deploy
 
-Run from the repo root unless noted. CI must be green first (lint + 159 tests against a fresh local Supabase).
+Run from the repo root unless noted. CI must be green first (lint + 157 tests against a fresh local Supabase).
 
 ```bash
 # 1. Database migrations (only if supabase/migrations changed)
