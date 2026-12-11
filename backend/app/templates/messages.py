@@ -2,6 +2,8 @@
 
 from datetime import datetime, timedelta, timezone
 
+from app.services.fares import rupee_range
+
 IST = timezone(timedelta(hours=5, minutes=30))
 # Mirrors the alerts.type check constraint.
 ALERT_TYPES = (
@@ -84,7 +86,7 @@ def template_key(type_: str, p: dict) -> str:
 def render(type_: str, params: dict) -> tuple[str, str]:
     p = _Safe(params)
     if p.get("per_head_low") and p.get("per_head_high"):
-        p["fare_line"] = f" Per head is now ₹{p['per_head_low']}–{p['per_head_high']}."
+        p["fare_line"] = f" Per head is now {rupee_range(p['per_head_low'], p['per_head_high'])}."
     p.setdefault("kind", "pickup")
     p["kind_title"] = str(p["kind"]).capitalize()
     title, body = TEMPLATES[template_key(type_, p)]

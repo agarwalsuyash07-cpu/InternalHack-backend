@@ -1,4 +1,4 @@
-"""Published rates (migration 20261211000002) price every route the app offers."""
+"""Student prices (migration 20261211000003) cover every route the app offers."""
 
 from datetime import UTC, datetime
 
@@ -25,28 +25,30 @@ async def fare(conn):
     return get
 
 
-async def test_every_route_and_vehicle_has_a_published_rate(fare):
+async def test_every_route_and_vehicle_has_a_price(fare):
     for hub in KM:
         for route in (f"VIT->{hub}", f"{hub}->VIT"):
             for vehicle in CABS + (("auto",) if hub == "KPD" else ()):
                 assert (await fare(route, vehicle)).basis == "tariff", (route, vehicle)
 
 
-async def test_rates_match_the_published_cards(fare):
-    r = await fare("VIT->MAA", "sedan")  # km x 14-15 + 400 driver + 95 toll
-    assert (r.low, r.high) == (135 * 14 + 495, round((135 * 15 + 495) * 1.15))
-    r = await fare("KPD->VIT", "sedan")  # 100 covers the first 3 km
-    assert (r.low, r.high) == (100, 115)
-    assert (await fare("VIT->KPD", "auto")).low == 80  # 50 for 1.8 km + 25/km
+async def test_prices_are_shown_exactly_as_students_gave_them(fare):
+    for route, vehicle, price in (
+        ("VIT->MAA", "sedan", 3284),
+        ("MAA->VIT", "suv", 6000),
+        ("VIT->MAS", "hatchback", 3424),
+        ("BLR->VIT", "sedan", 5373),
+        ("VIT->SBC", "suv", 9528),
+        ("KPD->VIT", "sedan", 236),
+        ("VIT->KPD", "auto", 200),
+    ):
+        r = await fare(route, vehicle)
+        assert (r.low, r.high) == (price, price), (route, vehicle)
+    r = await fare("KPD->VIT", "auto")  # drivers at the station ask for more
+    assert (r.low, r.high) == (200, 300)
 
 
 async def test_bigger_vehicles_never_cost_less(fare):
     for hub in KM:
         lows = [(await fare(f"VIT->{hub}", v)).low for v in CABS]
         assert lows == sorted(lows), (hub, lows)
-
-
-async def test_night_auto_costs_half_as_much_again(fare):
-    night = datetime(2026, 12, 14, 18, 0, tzinfo=UTC)  # 23:30 IST
-    assert (await fare("VIT->KPD", "auto", night)).low == 120
-    assert (await fare("VIT->KPD", "sedan", night)).low == 100

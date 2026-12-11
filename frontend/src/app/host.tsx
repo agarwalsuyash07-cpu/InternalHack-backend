@@ -127,7 +127,6 @@ function HostForm({ request, userId }: { request: RideRequest; userId: string })
   }
 
   const each = fare && perPerson(...fare, seats + 1);
-  const money = (n: number) => rupees(n, n);
   const hubName = (toHub ? ends.to : ends.from).name.replace(' Railway Station', '');
 
   return (
@@ -253,13 +252,13 @@ function HostForm({ request, userId }: { request: RideRequest; userId: string })
         <View style={styles.fare}>
           <Text style={styles.fareTotal}>
             {fare
-              ? `Est. total fare: ${money(fare[0])} – ${money(fare[1])} (${CABS[cab].label} ${toHub ? 'to' : 'from'} ${hubName})`
+              ? `Est. total fare: ${rupees(...fare)} (${CABS[cab].label} ${toHub ? 'to' : 'from'} ${hubName})`
               : fare === null
                 ? 'Could not estimate the fare.'
                 : 'Estimating the fare…'}
           </Text>
           <Text style={styles.fareEach}>
-            {each ? `With ${seats} co-rider${seats === 1 ? '' : 's'}: You pay ~${money(each[0])} – ${money(each[1])} each` : fare === null ? 'You can still publish your trip.' : ' '}
+            {each ? `With ${seats} co-rider${seats === 1 ? '' : 's'}: You pay ~${rupees(...each)} each` : fare === null ? 'You can still publish your trip.' : ' '}
           </Text>
         </View>
       </ScrollView>

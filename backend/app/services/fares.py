@@ -1,7 +1,7 @@
 """Fair-fare engine: bucketed paid fares -> route fares -> tariffs -> distance. Used by /estimate, /search and the agent."""
 
 import math
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 import asyncpg
@@ -69,11 +69,8 @@ def fare_range(
     return FareRange(round(base * lo_mult), round(base * hi_mult), "distance", 0)
 
 
-def night_auto_rate(r: FareRange, vehicle: str, at: datetime) -> FareRange:
-    """Tamil Nadu auto fares are 1.5x from 10 pm to 5 am. Paid fares already include it."""
-    if vehicle != "auto" or r.basis == "paid_fares" or 5 <= at.astimezone(IST).hour < 22:
-        return r
-    return replace(r, low=round(r.low * 1.5), high=round(r.high * 1.5))
+def rupee_range(low: int, high: int) -> str:
+    return f"₹{low}" if low == high else f"₹{low}–{high}"
 
 
 def per_head(r: FareRange, heads: int) -> tuple[int, int]:
@@ -95,7 +92,7 @@ async def fare_for(conn: asyncpg.Connection, route_key: str, vehicle: str, at: d
             vehicle,
         )
     ]
-    return night_auto_rate(fare_range(bucket, [r["amount"] for r in rows], tariffs, distance_m, vehicle, cfg), vehicle, at)
+    return fare_range(bucket, [r["amount"] for r in rows], tariffs, distance_m, vehicle, cfg)
 
 
 async def recompute_trip_fare(conn: asyncpg.Connection, trip_id, cfg: dict) -> FareRange | None:

@@ -10,7 +10,7 @@ from app.api.search import TRIPS_SQL, to_candidate
 from app.clients.routes_api import RoutesClient
 from app.services import matcher
 from app.services.estimator import estimate_route
-from app.services.fares import fare_for, per_head
+from app.services.fares import fare_for, per_head, rupee_range
 from app.services.scheduler_math import Buffers, MemberTimes, fits, preferred_time, schedule
 from app.templates.messages import ist_hhmm
 
@@ -196,7 +196,7 @@ async def recompute_fares(ctx: Ctx, s: TripState) -> str:
         "per_head_low": lo,
         "per_head_high": hi,
     }
-    return f"fare ₹{fr.low}–{fr.high} ({fr.basis}), ₹{lo}–{hi} each for {heads}"
+    return f"fare {rupee_range(fr.low, fr.high)} ({fr.basis}), {rupee_range(lo, hi)} each for {heads}"
 
 
 def _msg(s: TripState, users: list[str], type_: str, params: dict, key: str, trip_id: str | None = None) -> None:

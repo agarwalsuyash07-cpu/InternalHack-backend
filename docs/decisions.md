@@ -25,7 +25,7 @@
 | `hide_profile` masks the name and the photo, and only from strangers | A photo identifies someone as well as a name does. Co-riders, and a host and their requesters, need to know who they're dealing with. |
 | `trip_riders` returns first name, gender, role and seats, nothing else | Enough to decide whether to join; user ids, trains, phones and UPI ids stay behind approval. |
 | Autos only on VIT ↔ Katpadi | No auto goes to Chennai or Bengaluru; `create_trip` refuses with `AUTO_ROUTE`. |
-| Fares from paid fares first, then tariffs, then distance | Real fares students paid are the best signal; every settle-up adds one. p25–p75 shows a range, not false precision. Tariffs are operators' published rates, so there are no made-up paid fares to outrank them. |
+| Fares from paid fares first, then tariffs, then distance | Real fares students paid are the best signal; every settle-up adds one. p25–p75 shows a range, not false precision. Tariffs are prices students gave us; operators' published rates came out too low. |
 | Settle-up remainder goes to the host | Splits stay whole rupees and members never pay more than an equal share. |
 | Times stored in UTC, shown in IST; money in whole rupees | One convention everywhere; no float money. |
 | Gemini free tier as the default LLM, Claude optional | Claude's API is paid. Gemini's free tier covers this load and supports JSON-schema output. Trade-off: on the free tier Google may use prompts to improve its products, so only trip-request and alert text are sent. |

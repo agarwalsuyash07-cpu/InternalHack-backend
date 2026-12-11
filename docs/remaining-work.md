@@ -53,9 +53,9 @@ the app would need them added for its origin.
 - [ ] **Decide on `LLM_REWRITE`** (AI-reworded alerts): off now; on adds ~4 s per alert and uses free Gemini quota.
 - [x] **Members with no train or flight** no longer go to `needs_regroup` on approval: their window is when the cab
       leaves, not an arrive-by time (2026-12-10).
-- [x] **Auto fare** on VIT ↔ Katpadi uses the state rate, and other vehicles use operators' published rates (2026-12-11).
-- [ ] **Recheck published rates** every few months (`tariffs.source_note`). SUV and Innova to Katpadi are estimates: no
-      operator publishes a local rate. Bengaluru tolls are ₹135–380 because toll sites disagree.
+- [x] **Auto fare** on VIT ↔ Katpadi and every other fare use prices students see (2026-12-11).
+- [ ] **Recheck fares** every few months. Every Innova price and the SUV to Katpadi are scaled, not real prices
+      (`tariffs.source_note`).
 - [ ] **Confirm product rules** the demo exposed: the trip follows its host when the host is late; regrouped members
       get a pending request (not a seat) on the other trip.
 

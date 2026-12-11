@@ -20,6 +20,7 @@ def test_variants():
     assert render("payment", {"state": "confirmed", "amount": 500})[1] == "The host confirmed your ₹500 payment."
     assert render("join_request", {"auto_approved": True, "name": "Asha", "route": "VIT → MAA"})[0] == "Asha joined VIT → MAA"
     assert "Per head is now ₹700–800." in render("member_left", {"per_head_low": 700, "per_head_high": 800})[1]
+    assert "Per head is now ₹820." in render("member_left", {"per_head_low": 820, "per_head_high": 820})[1]
     assert render("settle_up", {"variant": "tick", "route": "VIT → MAA"})[0] == "Trip done: settle up"
 
 
