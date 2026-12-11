@@ -1,6 +1,17 @@
 from datetime import UTC, datetime
 
-from app.services.fares import FareRange, ceil10, daypart, daytype, fare_range, per_head, percentile, tariff_price
+from app.services.fares import (
+    IST,
+    FareRange,
+    ceil10,
+    daypart,
+    daytype,
+    fare_range,
+    night_auto_rate,
+    per_head,
+    percentile,
+    tariff_price,
+)
 
 CFG = {"min_bucket_fares": 5, "tariff_markup": [1.0, 1.15], "default_per_km": {"sedan": 16}}
 
@@ -48,3 +59,12 @@ def test_per_head_rounds_up_to_10():
     assert ceil10(701) == 710 and ceil10(700) == 700
     assert per_head(FareRange(2900, 3100, "paid_fares", 5), 3) == (970, 1040)
     assert per_head(FareRange(100, 200, "distance", 0), 0) == (100, 200)
+
+
+def test_night_auto_rate_is_10pm_to_5am_and_autos_only():
+    est, paid = FareRange(80, 92, "tariff", 1), FareRange(80, 92, "paid_fares", 5)
+    at = {h: datetime(2026, 12, 14, h, 0, tzinfo=IST) for h in (4, 5, 21, 22)}
+    assert night_auto_rate(est, "auto", at[22]) == night_auto_rate(est, "auto", at[4]) == FareRange(120, 138, "tariff", 1)
+    assert night_auto_rate(est, "auto", at[5]) == night_auto_rate(est, "auto", at[21]) == est
+    assert night_auto_rate(est, "sedan", at[22]) == est
+    assert night_auto_rate(paid, "auto", at[22]) == paid  # what people paid already includes it

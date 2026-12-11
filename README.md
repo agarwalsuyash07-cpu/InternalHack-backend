@@ -31,7 +31,7 @@ Needs Docker Desktop, Node (for `npx supabase`) and [uv](https://docs.astral.sh/
 npx supabase start                    # local Postgres :44322, API :44321, Studio :44323; applies migrations
 cd backend
 uv sync
-uv run python -m scripts.seed         # demo data: 40 students, 30 trips over the next 3 days, tariffs, fares
+uv run python -m scripts.seed         # demo data: 40 students, 30 trips over the next 3 days
 ADMIN_SECRET=dev uv run uvicorn app.main:app --port 8000   # http://127.0.0.1:8000/docs
 ```
 
