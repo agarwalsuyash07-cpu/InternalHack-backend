@@ -5,7 +5,7 @@ let the backend re-plan a trip on its own when a train or flight runs late.
 
 - **Supabase** (Postgres, Auth, Realtime, RLS): the app talks to it directly. Google sign-in, `@vitstudent.ac.in` only.
 - **Worker** (FastAPI, one container on Railway): job queue, travel monitor, trip agent, notifier (alerts + Expo push),
-  fair-fare engine, and the `/search`, `/estimate` and `/parse-trip` endpoints.
+  fair-fare engine, and the `/search`, `/estimate` and `/watches` endpoints.
 
 - **App** (Expo, iPhone and Android): in [frontend/](frontend/README.md), built screen by screen from the Figma file.
 
@@ -16,7 +16,7 @@ Trip Details, Host a trip, My Trips, Alerts and Settle Up still need a check on 
 
 | | |
 |---|---|
-| [docs/architecture.md](docs/architecture.md) | How it works: data model, jobs, travel monitor, trip agent, notifier, fares, LLM |
+| [docs/architecture.md](docs/architecture.md) | How it works: data model, jobs, travel monitor, trip agent, notifier, fares, rate limits |
 | [docs/frontend-contract.md](docs/frontend-contract.md) | For the app: auth, tables, RPCs, Realtime, endpoints, errors |
 | [docs/operations.md](docs/operations.md) | Environments, env vars, secrets, deploy, health, runbooks, demo-data cleanup |
 | [docs/demo.md](docs/demo.md) | Running the demo |

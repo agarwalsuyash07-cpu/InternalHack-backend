@@ -21,18 +21,15 @@ Defaults in `backend/app/config.py` point at the local stack with every provider
 | `SUPABASE_URL` | `https://reapdbdeyqavdupeqptv.supabase.co` | JWT issuer + JWKS location. |
 | `SUPABASE_JWT_SECRET` | unset | Only for legacy HS256 projects. |
 | `ADMIN_SECRET` | set | `X-Admin-Secret` for `/demo/*`. |
-| `TRAVEL_PROVIDER` | `real` | `real`: demo rows → RailRadar (trains) / Aviationstack → AeroDataBox → AeroAPI (flights). `mock`: demo rows only, on time otherwise. |
+| `TRAVEL_PROVIDER` | `real` | `real`: demo rows → RailRadar (trains) / Aviationstack (flights). `mock`: demo rows only, on time otherwise. |
 | `RAILRADAR_API_KEY` | set | Trains. |
 | `AVIATIONSTACK_KEY` | set | Flights. Free plan 100 calls/month; daily budget `app_config.api_budgets.aviationstack` = 3. |
-| `AERODATABOX_API_KEY`, `AEROAPI_KEY` | unset | Optional flight fallbacks; a provider without a key is skipped (status `unknown`). |
-| `ROUTES_PROVIDER`, `TOMTOM_API_KEY` | `tomtom` + key (set on prod 2026-12-09); `mock` is the default | `tomtom` uses TomTom Routing (traffic-aware, free 2,500 calls/day, no card); without a key, or on any TomTom error, haversine × 1.3 at 45 km/h. |
+| `ROUTES_PROVIDER`, `TOMTOM_API_KEY` | `tomtom` + key (set on prod 2026-12-09); `mock` is the default | `tomtom` uses TomTom Routing (traffic-aware, free 20,000 calls/month, no card; daily budget `app_config.api_budgets.tomtom` = 600); without a key, or on any TomTom error, haversine × 1.3 at 45 km/h. |
 | `PUSH_PROVIDER` | `real` | Expo push. `EXPO_ACCESS_TOKEN` only if Expo enhanced push security is on. |
-| `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL` | `gemini`, set, default `gemini-3.5-flash-lite` | `anthropic` also works (paid). `mock` = rule-based parser. |
-| `LLM_REWRITE` | `false` (default) | Lets the LLM reword alert bodies (+~4 s per alert, uses free quota). |
 | `LOG_LEVEL` | `INFO` | |
 | `JOB_POLL_SECONDS`, `JOB_BATCH_SIZE`, `DB_POOL_MAX`, `RUN_BACKGROUND` | defaults (2, 10, 5, true) | `RUN_BACKGROUND=false` disables the runner and monitor (then `/demo/tick-now` drains inline). |
 
-Tunables that change behaviour without a deploy live in `public.app_config`: `buffers`, `polling`, `api_budgets`,
+Tunables that change behaviour without a deploy live in `public.app_config`: `buffers`, `polling`, `api_budgets`, `rate_limits`,
 `delay_change_threshold_min`, `trip_end_grace_min`, `origin_radius_m`, `min_bucket_fares`, `tariff_markup`,
 `default_per_km`, `vacation_peak_dates`, `vehicle_capacities`. Update with SQL; the worker reads them on each run.
 
@@ -43,7 +40,7 @@ Never commit them; `.gitignore` covers `.env` and `.env.*` (except `.env.example
 | Secret | Kept in |
 |---|---|
 | Supabase DB password, project ref, worker admin secret | repo root `.env.supabase` (`SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_REF`, `WORKER_ADMIN_SECRET`) |
-| RailRadar key, Gemini key, Google OAuth client id/secret | `backend/.env` (`RAILRADAR_API_KEY`, `LLM_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`) |
+| RailRadar key, Google OAuth client id/secret | `backend/.env` (`RAILRADAR_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`) |
 | Worker runtime secrets | Railway service variables (`npx @railway/cli variables --service worker`) |
 | Google OAuth client secret (live) | Supabase hosted auth config (Dashboard → Auth → Providers → Google) |
 
@@ -51,7 +48,7 @@ The app only ever gets the Supabase **publishable** key and the worker URL.
 
 ## Deploy
 
-Run from the repo root unless noted. CI must be green first (lint + 157 tests against a fresh local Supabase).
+Run from the repo root unless noted. CI must be green first (lint + 159 tests against a fresh local Supabase).
 
 ```bash
 # 1. Database migrations (only if supabase/migrations changed)
@@ -108,9 +105,6 @@ update public.jobs set status = 'queued', attempts = 0, run_after = now() where 
 **No travel updates.** Check `last_monitor_run` and today's usage. Budget used up (`api_usage` at the
 `app_config.api_budgets` value): members show `unknown` until midnight UTC, nothing is rescheduled. A demo row in
 `mock_travel_status` overrides the real provider for that train/date; delete it to go back to real data.
-
-**`/parse-trip` always 422 with "Couldn't read that".** The LLM call failed (key, free quota, or API change). Logs show
-`gemini call failed` with the error type. The rule-based partial draft still comes back, so the app keeps working.
 
 **Alerts but no pushes.** `push_tokens` has no rows for the user (the app must call `register_push_token`), or
 `PUSH_PROVIDER` is not `real`. Expo errors are logged as `push send failed` / `push receipts`.

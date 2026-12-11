@@ -42,18 +42,21 @@ class EstimateOut(BaseModel):
 
 
 @router.post("/estimate", response_model=EstimateOut)
-async def estimate(body: EstimateIn, user: User = Depends(rate_limited("estimate", 60))) -> EstimateOut:
+async def estimate(body: EstimateIn, user: User = Depends(rate_limited("estimate", 60, per_day=200))) -> EstimateOut:
     async with get_pool().acquire() as conn:
         cfg = await get_config(conn)
         o = await resolve(conn, body.origin, "origin")
         d = await resolve(conn, body.destination, "destination")
-        if not (o.cluster and d.cluster):
-            raise HTTPException(422, "origin and destination must be near supported places")
-        route = await estimate_route(get_routes_client(), o.lat, o.lng, d.lat, d.lng, o.cluster, d.cluster, body.time)
-        hub_kind = d.kind if body.direction == "to_hub" else o.kind
-        leave_at = suggest_time(
-            body.direction, HUB_TRAVEL.get(hub_kind, "none"), body.time, route.duration_s, Buffers.from_config(cfg.get("buffers"))
-        )
+    if not (o.cluster and d.cluster):
+        raise HTTPException(422, "origin and destination must be near supported places")
+    # No connection is held while the routes API answers: slow replies would use up the pool.
+    routes = get_routes_client(get_pool(), cfg)
+    route = await estimate_route(routes, o.lat, o.lng, d.lat, d.lng, o.cluster, d.cluster, body.time)
+    hub_kind = d.kind if body.direction == "to_hub" else o.kind
+    leave_at = suggest_time(
+        body.direction, HUB_TRAVEL.get(hub_kind, "none"), body.time, route.duration_s, Buffers.from_config(cfg.get("buffers"))
+    )
+    async with get_pool().acquire() as conn:
         fr = await fare_for(conn, f"{o.cluster}->{d.cluster}", body.vehicle, leave_at, route.distance_m, cfg)
     lo, hi = per_head(fr, body.people)
     return EstimateOut(

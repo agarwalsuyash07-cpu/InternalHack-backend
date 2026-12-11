@@ -1,16 +1,12 @@
-"""Spec scenarios 1-6, 9, 10 (7 and 8 are settle-up, M4)."""
+"""Spec scenarios 1-5, 9, 10 (7 and 8 are settle-up, M4)."""
 
-import asyncio
-
+import httpx
 import pytest
 
-from app.clients import llm
 from app.clients.travel import ProviderError, TravelStatus
-from app.services import notifier
 from app.services.fares import FareRange, per_head, rupee_range
 from app.services.travel_monitor import run_cycle
-from app.templates.messages import render
-from tests.scenarios.conftest import FakeTravel, ist, set_mock
+from tests.scenarios.conftest import MAS, VIT, FakeTravel, ist, set_mock
 
 pytestmark = pytest.mark.db
 
@@ -108,24 +104,6 @@ async def test_5_rail_api_down_no_schedule_change(env, group):
     assert await jobs(env, "travel_status_changed") == 0
 
 
-class SlowLLM:
-    async def rewrite(self, title, body):
-        await asyncio.sleep(30)
-
-
-async def test_6_llm_timeout_uses_template(env, group, monkeypatch):
-    from app.config import get_settings
-
-    monkeypatch.setattr(get_settings(), "llm_rewrite", True)
-    monkeypatch.setattr(llm, "_client", SlowLLM())
-    monkeypatch.setattr(notifier, "TIMEOUT_S", 0.05)
-    await set_mock(env.pool, "12608", 35)
-    await run_cycle(env.pool, force=True)
-    await env.runner.drain()
-    expected = render("schedule_change", {"reason": "Train 12608 delayed 35 min", "old": "18:25", "new": "18:50"})[1]
-    assert (await env.alerts("schedule_change"))[group["b"]] == [expected]
-
-
 async def test_9_quota_exhausted_no_call(env, group):
     await env.pool.execute("insert into public.api_usage (provider, day, calls) values ('railradar', current_date, 3)")
     rail = FakeTravel("railradar", TravelStatus(90, 90, "ok", "running"))
@@ -135,19 +113,19 @@ async def test_9_quota_exhausted_no_call(env, group):
     assert await env.pool.fetchval("select calls from public.api_usage where provider = 'railradar'") == 3
 
 
-async def test_10_aerodatabox_429_falls_back_to_aeroapi_once(env):
+async def test_10_provider_429_falls_back_to_the_next_once(env):
     host, f = await env.user(), await env.user()
     trip = await env.from_hub_trip(host)
     await env.join(f, trip, "flight", "6E123", ist(18))
     await env.runner.drain()
-    adb = FakeTravel("aerodatabox", error=ProviderError("http 429", retryable=True, status_code=429))
-    aero = FakeTravel("aeroapi", TravelStatus(30, 40, "ok", "En Route"))
-    out = await run_cycle(env.pool, {"train": [], "flight": [adb, aero]}, force=True)
-    assert adb.calls == ["6E123"] and aero.calls == ["6E123"] and out["jobs"] == 1
-    assert await env.pool.fetchval("select provider from public.status_events order by id desc limit 1") == "aeroapi"
+    first = FakeTravel("first", error=ProviderError("http 429", retryable=True, status_code=429))
+    second = FakeTravel("second", TravelStatus(30, 40, "ok", "En Route"))
+    out = await run_cycle(env.pool, {"train": [], "flight": [first, second]}, force=True)
+    assert first.calls == ["6E123"] and second.calls == ["6E123"] and out["jobs"] == 1
+    assert await env.pool.fetchval("select provider from public.status_events order by id desc limit 1") == "second"
     assert await env.pool.fetchval("select latest_delay_min from public.trip_members where user_id = $1", f) == 40  # arrival leg
-    await run_cycle(env.pool, {"train": [], "flight": [adb, aero]}, force=True)
-    assert adb.calls == ["6E123"]  # cooling down after 429
+    await run_cycle(env.pool, {"train": [], "flight": [first, second]}, force=True)
+    assert first.calls == ["6E123"]  # cooling down after 429
 
 
 async def test_trip_tick_moves_to_settlement_and_asks_host(env, group):
@@ -167,3 +145,20 @@ async def test_demo_override_beats_real_provider(env, group):
     await set_mock(env.pool, "12608", 35)
     out = await run_cycle(env.pool, chain, force=True)
     assert rail.calls == ["12640"] and out["jobs"] == 1  # 12608 came from the demo row, 12640 from the provider
+
+
+async def test_tomtom_stops_at_its_daily_budget(env, monkeypatch):
+    from app.clients import routes_api
+
+    class S:
+        routes_provider, tomtom_api_key = "tomtom", "k"
+
+    body = {"routes": [{"summary": {"lengthInMeters": 1000, "travelTimeInSeconds": 60}}]}
+    http = httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(200, json=body)))
+    monkeypatch.setattr(routes_api, "get_settings", lambda: S)
+    monkeypatch.setattr(routes_api, "_http", http)
+    client = routes_api.get_routes_client(env.pool, {"api_budgets": {"tomtom": 1}})
+    assert (await client.compute(*VIT, *MAS)).distance_m == 1000
+    with pytest.raises(routes_api.QuotaExceeded):
+        await client.compute(*VIT, *MAS)
+    assert await env.pool.fetchval("select calls from public.api_usage where provider = 'tomtom'") == 1

@@ -475,3 +475,63 @@ async def test_auto_fare_can_be_settled(conn):
     await conn.execute("select public.submit_settlement($1, 120, 'other')", trip)
     await act_as(conn, None)
     assert await conn.fetchval("select vehicle from public.fare_reports where trip_id = $1", trip) == "auto"
+
+
+async def limits(conn, **over) -> None:
+    await conn.execute("update public.app_config set value = value || $1 where key = 'rate_limits'", over)
+
+
+async def test_hosting_is_limited_per_user_per_hour(conn):
+    await limits(conn, create_trip=2)
+    a, b = await make_user(conn), await make_user(conn)
+    for _ in range(2):
+        await create_trip(conn, a)
+    await act_as(conn, a)
+    async with expect_error(conn, "RATE_LIMITED: "):
+        await conn.execute("select public.create_trip($1::jsonb)", trip_payload())
+    await create_trip(conn, b)  # someone else's count is their own
+    await conn.execute("update private.rate_limits set window_start = now() - interval '61 minutes' where user_id = $1", a)
+    await create_trip(conn, a)
+
+
+async def test_join_and_leave_cannot_be_repeated_to_spam_a_host(conn):
+    await limits(conn, join_trip=2)
+    host, rider = await make_user(conn), await make_user(conn)
+    trip = await create_trip(conn, host)
+    for _ in range(2):
+        await request_join(conn, rider, trip)
+        await act_as(conn, rider)
+        await conn.execute("select public.leave_trip($1)", trip)
+    async with expect_error(conn, "RATE_LIMITED: "):
+        await conn.execute("select public.request_join($1)", trip)
+
+
+async def test_host_answers_do_not_count_as_joins(conn):
+    await limits(conn, join_trip=1)
+    host = await make_user(conn)
+    trip = await create_trip(conn, host)
+    for _ in range(2):
+        member = await request_join(conn, await make_user(conn), trip)
+        await act_as(conn, host)
+        await conn.execute("select public.respond_join($1, true)", member)
+
+
+async def test_push_tokens_are_limited(conn):
+    await limits(conn, push_token=2)
+    await act_as(conn, await make_user(conn))
+    for i in range(2):
+        await conn.execute("select public.register_push_token($1)", f"ExponentPushToken[rl{i}]")
+    async with expect_error(conn, "RATE_LIMITED: "):
+        await conn.execute("select public.register_push_token('ExponentPushToken[rl9]')")
+
+
+async def test_worker_writes_are_not_limited(conn):
+    await limits(conn, create_trip=0)
+    host = await make_user(conn)
+    await conn.execute("select set_config('request.jwt.claims', '', true)")
+    await conn.execute(
+        "insert into public.trips (host_id, origin_lat, origin_lng, dest_lat, dest_lng, route_key, direction, date, "
+        "window_start, window_end, vehicle, seats_total, bags_total) values ($1, 12.97, 79.16, 12.99, 80.17, 'VIT->MAA', "
+        "'to_hub', current_date, now(), now() + interval '1 hour', 'sedan', 4, 3)",
+        host,
+    )

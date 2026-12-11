@@ -10,12 +10,12 @@
 | Session pooler (`:5432`), not the transaction pooler | Advisory locks and prepared statements need a session. The direct host is IPv6-only and Railway's IPv6 egress isn't documented. |
 | Worker in Singapore, database in Mumbai | Railway has no Indian region; Singapore is closest. Cost: about one job per second. |
 | Every external API has a Real and a Mock client, picked by env | Tests and demos run without keys or quota; prod switches per provider. |
-| Aviationstack for flights, not AeroDataBox | AeroDataBox needs paid credits. Aviationstack's free plan (100 calls/month, HTTPS) covers a demo and light use; a real launch needs its paid plan (non-commercial terms on free). |
-| TomTom for routes, not Google | Google Routes needs a verified billing account, which we couldn't get. TomTom's free tier (2,500 calls/day, no card) is traffic-aware like Google's; OpenRouteService is free too but has no traffic, so drive times would be worse. The route cache (24 h) keeps us far below the limit. |
+| Aviationstack for flights | Aviationstack's free plan (100 calls/month, HTTPS) covers a demo and light use; a real launch needs its paid plan (non-commercial terms on free). |
+| TomTom for routes, not Google | Google Routes needs a verified billing account, which we couldn't get. TomTom's free tier (20,000 calls/month, no card) is traffic-aware like Google's; OpenRouteService is free too but has no traffic, so drive times would be worse. The route cache (24 h) and a budget of 600 calls a day keep us below the limit. |
 | Demo rows win over real providers | A live demo can't depend on a real train being late, and must not burn the tiny RailRadar quota. |
 | Adaptive polling + daily budget + one fetch per train per cycle | RailRadar's free tier is 100 calls/month. Polling only near departure/arrival, and soonest trains first, spends it where it matters. |
 | Missing or failed travel data never reschedules | A wrong reschedule is worse than none; members show `unknown` instead. |
-| The agent is deterministic code; the LLM never decides | Decisions about people's rides must be explainable and testable. The LLM only fills a form and, optionally, rewords alerts. |
+| The agent is deterministic code; there is no LLM | Decisions about people's rides must be explainable and testable. The trip-text parser and alert rewording were removed on 2026-12-11: the app never used them. |
 | Agent = plain state machine with all branching in `router.py` | Easy to read and test; each step's summary goes to `agent_events` so the app can show why something changed. Structured so LangGraph could replace the loop later. |
 | One agent run per trip, in one transaction, idempotent per job | Concurrent triggers on the same trip can't interleave; a replayed job sends nothing twice. |
 | The trip follows its host | The host owns the booking. If the host is late, the others are regrouped rather than the trip disowning its host. |
@@ -28,8 +28,6 @@
 | Fares from paid fares first, then tariffs, then distance | Real fares students paid are the best signal; every settle-up adds one. p25–p75 shows a range, not false precision. Tariffs are prices students gave us; operators' published rates came out too low. |
 | Settle-up remainder goes to the host | Splits stay whole rupees and members never pay more than an equal share. |
 | Times stored in UTC, shown in IST; money in whole rupees | One convention everywhere; no float money. |
-| Gemini free tier as the default LLM, Claude optional | Claude's API is paid. Gemini's free tier covers this load and supports JSON-schema output. Trade-off: on the free tier Google may use prompts to improve its products, so only trip-request and alert text are sent. |
-| Plain HTTP for Gemini, official SDK for Claude | No new dependency for one call. Gemini's reply shape was checked live (2026-12-09). |
 | Logs are JSON with a scrubber | The spec forbids logging tokens, phones or UPI ids; the scrubber is the safety net behind careful log calls. |
 
 ## Known limits
@@ -43,11 +41,7 @@
 - **Flights**: live data comes from Aviationstack (`AVIATIONSTACK_KEY`, verified live 2026-12-09). The free plan is 100
   calls/month (3/day budget), non-commercial only, and can't filter by date, so the client picks `flight_date` from the
   reply. Its times are local but labelled `+00:00`; only `delay` and scheduled-vs-estimated differences are used.
-  AeroDataBox (needs paid credits) and AeroAPI stay as optional fallbacks; AeroAPI's fields are unverified.
 - **Routes**: without a TomTom key, distance and drive time are approximations (straight line × 1.3, 45 km/h).
-- **Gemini free tier**: its request limits for this model weren't published where we looked; when exhausted,
-  `/parse-trip` falls back to the rule-based parser and rewording to the template.
-- **`/parse-trip`** fills places, date, time, travel, seats, bags, vehicle and gender preference, not the time window.
 - **Alerts**: if the host leaves and a new host takes over, the other members get two "left" alerts.
 - **Regroup**: if the other host declines the regrouped member, nothing further happens automatically (they were told).
 - **Solo trips** go to `completed` at the end, with no settle-up.

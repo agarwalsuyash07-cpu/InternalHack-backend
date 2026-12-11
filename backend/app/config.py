@@ -18,13 +18,6 @@ class Settings(BaseSettings):
     tomtom_api_key: str = ""
     railradar_api_key: str = ""
     aviationstack_key: str = ""
-    aerodatabox_api_key: str = ""
-    aeroapi_key: str = ""
-
-    llm_provider: Literal["gemini", "anthropic", "mock"] = "mock"
-    llm_model: str = "gemini-3.5-flash-lite"  # free tier; set claude-opus-5-5 etc. with LLM_PROVIDER=anthropic
-    llm_api_key: str = ""
-    llm_rewrite: bool = False
 
     push_provider: Literal["real", "mock"] = "mock"
     expo_access_token: str = ""

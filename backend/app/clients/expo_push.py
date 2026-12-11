@@ -5,9 +5,11 @@ from typing import Protocol
 import httpx
 
 from app.config import get_settings
+from app.ratelimit import Pace
 
 BASE = "https://exp.host/--/api/v2/push"
 BATCH = 100
+PACE = Pace(500)  # notifications; Expo refuses more than 600 a second
 
 
 class PushClient(Protocol):
@@ -26,7 +28,9 @@ class ExpoPushClient:
     async def send(self, messages: list[dict]) -> list[dict]:
         tickets: list[dict] = []
         for i in range(0, len(messages), BATCH):
-            r = await self.http.post(f"{BASE}/send", json=messages[i : i + BATCH], headers=self.headers)
+            batch = messages[i : i + BATCH]
+            await PACE.wait(len(batch))
+            r = await self.http.post(f"{BASE}/send", json=batch, headers=self.headers)
             r.raise_for_status()
             tickets.extend(r.json().get("data") or [])
         return tickets

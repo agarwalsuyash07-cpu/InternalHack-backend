@@ -4,7 +4,6 @@ version = "0.1.0"
 description = "RideShare VIT worker: jobs, agent, matching, fares"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "anthropic==2.18.0",
     "apscheduler==3.11.3",
     "asyncpg==0.32.0",
     "fastapi==0.165.2",

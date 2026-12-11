@@ -80,8 +80,6 @@ Good moments to show:
 - **Trip and members** update live (`trips`, `trip_members`); a moved member shows `needs_regroup`.
 - **Fair fare**: `/estimate` and the trip card show the range, its basis (`paid_fares`, `tariff`, `distance`) and
   per-head; after a settle-up, other trips on that route update.
-- **`/parse-trip`**: type "VIT to Chennai airport tomorrow, flight 6E 5123 at 6:30pm, 2 bags" and the form fills in
-  (Gemini, about 4 s).
 
 ## Caveats
 

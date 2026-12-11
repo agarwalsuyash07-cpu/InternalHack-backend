@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import FastAPI, Request
 
-from app.api import demo, estimate, health, parse_trip, search
+from app.api import demo, estimate, health, search
 from app.config import get_settings
 from app.db import close_pool, init_pool
 from app.jobs.handlers import HANDLERS
@@ -30,7 +30,7 @@ async def lifespan(app: FastAPI):
             _monitor, "interval", minutes=5, args=[pool], max_instances=1, coalesce=True, next_run_time=datetime.now(UTC)
         )
         sched.start()
-    log.info("worker started", extra={"data": {"travel": s.travel_provider, "routes": s.routes_provider, "llm": s.llm_provider}})
+    log.info("worker started", extra={"data": {"travel": s.travel_provider, "routes": s.routes_provider}})
     yield
     if sched.running:
         sched.shutdown(wait=False)
@@ -60,5 +60,5 @@ async def add_request_id(request: Request, call_next):
     return response
 
 
-for r in (health.router, search.router, estimate.router, parse_trip.router, demo.router):
+for r in (health.router, search.router, estimate.router, demo.router):
     app.include_router(r)
